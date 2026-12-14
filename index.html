@@ -1,0 +1,1707 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Futbol Chapas 1v1: Mundialito y Libertadores</title>
+  <style>
+    :root {
+      --bg: #08120e;
+      --card: #102119;
+      --border: rgba(255, 255, 255, 0.16);
+      --green: #22c55e;
+      --green-dark: #15803d;
+      --gold: #facc15;
+      --text: #f4f8f5;
+      --muted: #9eb3a6;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #142c21 0%, #060c09 100%);
+    }
+
+    canvas#pitch {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 12px;
+      box-shadow: 0 16px 45px rgba(0, 0, 0, 0.7);
+      touch-action: none;
+    }
+
+    #hud {
+      position: fixed;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(8, 18, 14, 0.88);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(6px);
+      max-width: 96vw;
+    }
+
+    .hud-tag {
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.7);
+      display: inline-block;
+    }
+
+    .score {
+      font-size: 16px;
+      font-weight: 900;
+      padding: 2px 9px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.08);
+      white-space: nowrap;
+    }
+
+    .timer {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--gold);
+      min-width: 48px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    #effect-strip {
+      position: fixed;
+      top: 46px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 19;
+      display: flex;
+      gap: 8px;
+      pointer-events: none;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .effect-badge {
+      display: none;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(8, 18, 14, 0.9);
+      border: 1px solid rgba(255,255,255,0.22);
+    }
+
+    .effect-badge.show {
+      display: inline-block;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--green), var(--green-dark));
+      border: none;
+      color: #fff;
+      font-weight: 900;
+      padding: 11px 16px;
+      font-size: 14px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    #banner {
+      position: fixed;
+      top: 24%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.92);
+      z-index: 25;
+      padding: 10px 20px;
+      border-radius: 14px;
+      background: rgba(8, 18, 14, 0.94);
+      border: 2px solid var(--gold);
+      color: #fff;
+      font-size: clamp(16px, 3.5vw, 24px);
+      font-weight: 900;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      text-align: center;
+    }
+
+    #banner.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    #joy-base {
+      position: fixed;
+      left: 14%;
+      bottom: 18%;
+      width: 116px;
+      height: 116px;
+      margin-left: -58px;
+      margin-bottom: -58px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.09);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      z-index: 15;
+      touch-action: none;
+    }
+
+    #joy-knob {
+      position: fixed;
+      left: 14%;
+      bottom: 18%;
+      width: 48px;
+      height: 48px;
+      margin-left: -24px;
+      margin-bottom: -24px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.85);
+      border: 2px solid #fff;
+      z-index: 16;
+      pointer-events: none;
+    }
+
+    #btn-kick {
+      position: fixed;
+      right: 10%;
+      bottom: 18%;
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      background: radial-gradient(circle at 35% 30%, #4ade80, #15803d);
+      color: #fff;
+      font-weight: 900;
+      font-size: 12px;
+      z-index: 16;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    #btn-kick:active {
+      transform: scale(0.93);
+    }
+
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(4, 9, 7, 0.86);
+      backdrop-filter: blur(5px);
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .modal.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 580px;
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 18px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 900;
+    }
+
+    .sub {
+      margin: 0 0 10px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      margin: 10px 0 6px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+    }
+
+    .scroll-grid {
+      max-height: 150px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    @media (max-width: 480px) {
+      .grid-4 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .pick {
+      padding: 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .pick.active {
+      background: rgba(34, 197, 94, 0.24);
+      border-color: var(--green);
+      color: #dcfce7;
+    }
+
+    .info-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(250, 204, 21, 0.1);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      font-size: 12px;
+      color: #fef08a;
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .row-actions > .btn-primary {
+      flex: 1;
+    }
+
+    .setting-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      gap: 10px;
+    }
+
+    .setting-item:last-child {
+      border-bottom: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="hud">
+      <div class="hud-tag"><span class="dot" id="hud-p-dot"></span><span id="hud-p-code">ARG</span></div>
+      <div class="score"><span id="hud-p-score">0</span> - <span id="hud-a-score">0</span></div>
+      <div class="hud-tag"><span class="dot" id="hud-a-dot"></span><span id="hud-a-code">BRA</span></div>
+      <div class="timer" id="hud-timer">01:30</div>
+      <button class="btn" id="hud-btn-config" type="button">Config</button>
+      <button class="btn" id="hud-btn-pause" type="button">Pausa</button>
+    </div>
+
+    <div id="effect-strip">
+      <span class="effect-badge" id="badge-p"></span>
+      <span class="effect-badge" id="badge-a"></span>
+    </div>
+
+    <div id="banner">GOL!</div>
+    <canvas id="pitch"></canvas>
+
+    <div id="joy-base"></div>
+    <div id="joy-knob"></div>
+    <button id="btn-kick" type="button">PATEAR</button>
+  </div>
+
+  <div class="modal open" id="start-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="modal-title">Futbol Chapas: Mundialito y Libertadores</h2>
+        <button class="btn" id="start-btn-config" type="button">Config</button>
+      </div>
+      <p class="sub" id="modal-sub">Elegi modo, tu seleccion o club y rival. Empates a 0:00 van a Gol de Oro.</p>
+
+      <div class="label">Modo</div>
+      <div class="grid-3" id="mode-group">
+        <button class="pick active" data-mode="mundialito" type="button">Mundialito</button>
+        <button class="pick" data-mode="libertadores" type="button">Libertadores</button>
+        <button class="pick" data-mode="amistoso" type="button">Amistoso</button>
+      </div>
+      <div class="info-box" id="mode-info"></div>
+
+      <div id="nation-panel">
+        <div class="label">Tu seleccion (16 selecciones)</div>
+        <div class="grid-4 scroll-grid" id="player-nation-group"></div>
+
+        <div class="label">Rival primera fase</div>
+        <div class="grid-4 scroll-grid" id="rival-nation-group"></div>
+      </div>
+
+      <div id="club-panel" style="display:none;">
+        <div class="label">Pais (Libertadores)</div>
+        <div class="grid-4" id="country-group"></div>
+
+        <div class="label">Tu club</div>
+        <div class="grid-2 scroll-grid" id="player-club-group"></div>
+
+        <div class="label">Rival primera fase</div>
+        <div class="grid-2 scroll-grid" id="rival-club-group"></div>
+      </div>
+
+      <div class="label">Dificultad base</div>
+      <div class="grid-3" id="diff-group">
+        <button class="pick" data-diff="easy" type="button">Facil</button>
+        <button class="pick active" data-diff="normal" type="button">Normal</button>
+        <button class="pick" data-diff="hard" type="button">Dificil</button>
+      </div>
+
+      <div class="label">Cancha</div>
+      <div class="grid-2" id="surface-group">
+        <button class="pick active" data-surface="grass" type="button">Cesped Clasico</button>
+        <button class="pick" data-surface="wet" type="button">Cancha Mojada</button>
+        <button class="pick" data-surface="clay" type="button">Tierra Batida</button>
+        <button class="pick" data-surface="turf" type="button">Sintetica</button>
+      </div>
+
+      <div class="row-actions">
+        <button class="btn-primary" id="btn-start-game" type="button">EMPEZAR PARTIDO</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="pause-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>Partido en pausa</h2>
+      </div>
+      <p class="sub">Que queres hacer?</p>
+      <div class="row-actions">
+        <button class="btn-primary" id="btn-resume-game" type="button">Reanudar</button>
+        <button class="btn" id="pause-btn-config" type="button">Config</button>
+        <button class="btn" id="btn-back-menu" type="button">Cambiar equipo / modo</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="config-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>Configuracion</h2>
+      </div>
+      <p class="sub">Ajusta sonido, pantalla y controles en pantalla</p>
+
+      <div class="setting-item">
+        <div>
+          <strong style="font-size:13px;">Sonido</strong><br />
+          <span style="font-size:12px;color:var(--muted);">Silbato, golpes, palos, poderes y gol</span>
+        </div>
+        <button class="pick active" id="btn-toggle-audio" type="button">Activado</button>
+      </div>
+
+      <div class="setting-item">
+        <div>
+          <strong style="font-size:13px;">Pantalla completa</strong><br />
+          <span style="font-size:12px;color:var(--muted);">Ocupa toda la pantalla</span>
+        </div>
+        <button class="btn" id="btn-toggle-fs" type="button">Activar</button>
+      </div>
+
+      <div class="setting-item">
+        <div>
+          <strong style="font-size:13px;">Controles en pantalla</strong><br />
+          <span style="font-size:12px;color:var(--muted);">Alternar lado del joystick y patear</span>
+        </div>
+        <button class="btn" id="btn-swap-controls" type="button">Cambiar lado</button>
+      </div>
+
+      <div class="row-actions">
+        <button class="btn-primary" id="btn-close-config" type="button">Listo</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const Sound = (() => {
+        let ctx = null;
+        let on = true;
+        function ensure() {
+          if (!on) return null;
+          if (!ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) ctx = new AC();
+          }
+          if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+          return ctx;
+        }
+        function beep(freq, dur, type, vol, delay, endFreq) {
+          const c = ensure();
+          if (!c) return;
+          try {
+            const t = c.currentTime + (delay || 0);
+            const osc = c.createOscillator();
+            const g = c.createGain();
+            osc.type = type || 'sine';
+            osc.frequency.setValueAtTime(freq, t);
+            if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.linearRampToValueAtTime(vol || 0.1, t + 0.01);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            osc.connect(g);
+            g.connect(c.destination);
+            osc.start(t);
+            osc.stop(t + dur + 0.02);
+          } catch (_) {}
+        }
+        return {
+          setOn(v) { on = !!v; },
+          isOn() { return on; },
+          unlock() { ensure(); },
+          whistle() { beep(2600, 0.25, 'triangle', 0.11, 0, 2250); },
+          kick() { beep(170, 0.08, 'sawtooth', 0.12, 0, 65); },
+          hit() { beep(120, 0.06, 'triangle', 0.09, 0, 60); },
+          post() { beep(430, 0.1, 'square', 0.12, 0, 210); },
+          powerGood() { beep(540, 0.09, 'sine', 0.11, 0, 880); },
+          powerBad() { beep(340, 0.16, 'sawtooth', 0.11, 0, 130); },
+          goal() {
+            beep(523, 0.13, 'triangle', 0.13, 0);
+            beep(659, 0.13, 'triangle', 0.13, 0.12);
+            beep(784, 0.24, 'triangle', 0.14, 0.24);
+          }
+        };
+      })();
+
+      const NATIONS = [
+        { id: 'arg', code: 'ARG', name: 'Argentina', idol: 'Messi', light: '#7dd3fc', dark: '#0369a1' },
+        { id: 'bra', code: 'BRA', name: 'Brasil', idol: 'Pele', light: '#fde047', dark: '#15803d' },
+        { id: 'fra', code: 'FRA', name: 'Francia', idol: 'Zidane', light: '#60a5fa', dark: '#1e3a8a' },
+        { id: 'esp', code: 'ESP', name: 'Espana', idol: 'Iniesta', light: '#f87171', dark: '#991b1b' },
+        { id: 'ger', code: 'ALE', name: 'Alemania', idol: 'Beckenbauer', light: '#f3f4f6', dark: '#111827' },
+        { id: 'uru', code: 'URU', name: 'Uruguay', idol: 'Suarez', light: '#93c5fd', dark: '#1d4ed8' },
+        { id: 'eng', code: 'ING', name: 'Inglaterra', idol: 'Bobby Charlton', light: '#ffffff', dark: '#b91c1c' },
+        { id: 'jpn', code: 'JPN', name: 'Japon', idol: 'Nakamura', light: '#fda4af', dark: '#1e293b' },
+        { id: 'ita', code: 'ITA', name: 'Italia', idol: 'Baggio', light: '#93c5fd', dark: '#1d4ed8' },
+        { id: 'ned', code: 'NED', name: 'Paises Bajos', idol: 'Cruyff', light: '#fdba74', dark: '#c2410c' },
+        { id: 'por', code: 'POR', name: 'Portugal', idol: 'Cristiano', light: '#fca5a5', dark: '#14532d' },
+        { id: 'mar', code: 'MAR', name: 'Marruecos', idol: 'Hakimi', light: '#fca5a5', dark: '#15803d' },
+        { id: 'col', code: 'COL', name: 'Colombia', idol: 'Valderrama', light: '#fde047', dark: '#1e3a8a' },
+        { id: 'mex', code: 'MEX', name: 'Mexico', idol: 'Hugo Sanchez', light: '#86efac', dark: '#14532d' },
+        { id: 'cro', code: 'CRO', name: 'Croacia', idol: 'Modric', light: '#fca5a5', dark: '#1d4ed8' },
+        { id: 'usa', code: 'USA', name: 'EE. UU.', idol: 'Donovan', light: '#93c5fd', dark: '#991b1b' }
+      ];
+
+      const COUNTRIES = ['ARG', 'BRA', 'COL', 'ECU', 'CHI', 'PAR', 'URU', 'BOL', 'PER', 'VEN'];
+
+      const CLUBS = [
+        { id: 'riv', country: 'ARG', code: 'RIV', name: 'River Plate', idol: 'Labruna', light: '#fca5a5', dark: '#b91c1c' },
+        { id: 'boc', country: 'ARG', code: 'BOC', name: 'Boca Juniors', idol: 'Riquelme', light: '#fde047', dark: '#1e3a8a' },
+        { id: 'bel', country: 'ARG', code: 'BEL', name: 'Belgrano', idol: 'Luifa Artime', light: '#93c5fd', dark: '#0f172a' },
+        { id: 'pla', country: 'ARG', code: 'PLA', name: 'Platense', idol: 'Palermo', light: '#d6d3d1', dark: '#5c2d16' },
+        { id: 'rcn', country: 'ARG', code: 'RCN', name: 'Rosario Central', idol: 'Di Maria', light: '#fde047', dark: '#1d4ed8' },
+        { id: 'aaa', country: 'ARG', code: 'AAAJ', name: 'Argentinos Jrs', idol: 'Maradona', light: '#fca5a5', dark: '#991b1b' },
+        { id: 'indr', country: 'ARG', code: 'INDR', name: 'Ind. Rivadavia', idol: 'Arce', light: '#60a5fa', dark: '#0f172a' },
+
+        { id: 'pal', country: 'BRA', code: 'PAL', name: 'Palmeiras', idol: 'Ademir', light: '#86efac', dark: '#14532d' },
+        { id: 'fla', country: 'BRA', code: 'FLA', name: 'Flamengo', idol: 'Zico', light: '#f87171', dark: '#111827' },
+        { id: 'cru', country: 'BRA', code: 'CRU', name: 'Cruzeiro', idol: 'Tostao', light: '#60a5fa', dark: '#1e3a8a' },
+        { id: 'flu', country: 'BRA', code: 'FLU', name: 'Fluminense', idol: 'Fred', light: '#fda4af', dark: '#581c2c' },
+        { id: 'bah', country: 'BRA', code: 'BAH', name: 'Bahia', idol: 'Bobô', light: '#93c5fd', dark: '#b91c1c' },
+        { id: 'cap', country: 'BRA', code: 'CAP', name: 'Ath. Paranaense', idol: 'Fernandinho', light: '#f87171', dark: '#18181b' },
+        { id: 'san', country: 'BRA', code: 'SAN', name: 'Santos', idol: 'Pele', light: '#ffffff', dark: '#111827' },
+        { id: 'gre', country: 'BRA', code: 'GRE', name: 'Gremio', idol: 'Renato', light: '#7dd3fc', dark: '#0f172a' },
+
+        { id: 'jun', country: 'COL', code: 'JUN', name: 'Junior', idol: 'Valderrama', light: '#fca5a5', dark: '#1e3a8a' },
+        { id: 'atn', country: 'COL', code: 'ATN', name: 'Atletico Nacional', idol: 'Higuita', light: '#86efac', dark: '#15803d' },
+        { id: 'sfe', country: 'COL', code: 'SFE', name: 'Santa Fe', idol: 'Omar Perez', light: '#ffffff', dark: '#b91c1c' },
+
+        { id: 'idv', country: 'ECU', code: 'IDV', name: 'Ind. del Valle', idol: 'Sornoza', light: '#c4b5fd', dark: '#111827' },
+        { id: 'mac', country: 'ECU', code: 'MAC', name: 'Macara', idol: 'Feraud', light: '#86efac', dark: '#14532d' },
+        { id: 'ucq', country: 'ECU', code: 'UCQ', name: 'U. Catolica', idol: 'Escalante', light: '#93c5fd', dark: '#1e3a8a' },
+
+        { id: 'col', country: 'CHI', code: 'COL', name: 'Colo-Colo', idol: 'Caszely', light: '#ffffff', dark: '#111827' },
+        { id: 'coq', country: 'CHI', code: 'COQ', name: 'Coquimbo Unido', idol: 'Cano', light: '#fde047', dark: '#111827' },
+        { id: 'uch', country: 'CHI', code: 'UCH', name: 'U. de Chile', idol: 'Salas', light: '#60a5fa', dark: '#1e3a8a' },
+
+        { id: 'oli', country: 'PAR', code: 'OLI', name: 'Olimpia', idol: 'Roque Santa Cruz', light: '#ffffff', dark: '#111827' },
+        { id: 'nacp', country: 'PAR', code: 'NACP', name: 'Nacional', idol: 'Cardozo', light: '#fca5a5', dark: '#1e3a8a' },
+        { id: 'lib', country: 'PAR', code: 'LIB', name: 'Libertad', idol: 'Gamarra', light: '#ffffff', dark: '#b91c1c' },
+        { id: 'rec', country: 'PAR', code: 'REC', name: 'Recoleta', idol: 'Benitez', light: '#86efac', dark: '#166534' },
+
+        { id: 'pen', country: 'URU', code: 'PEN', name: 'Penarol', idol: 'Spencer', light: '#fde047', dark: '#111827' },
+        { id: 'nacu', country: 'URU', code: 'NACU', name: 'Nacional', idol: 'Artime', light: '#93c5fd', dark: '#1e3a8a' },
+        { id: 'liv', country: 'URU', code: 'LIV', name: 'Liverpool', idol: 'Vecchio', light: '#fdba74', dark: '#312e81' },
+        { id: 'mct', country: 'URU', code: 'MCT', name: 'City Torque', idol: 'Pereira', light: '#7dd3fc', dark: '#1d4ed8' },
+
+        { id: 'str', country: 'BOL', code: 'STR', name: 'The Strongest', idol: 'Escobar', light: '#fde047', dark: '#111827' },
+        { id: 'rpo', country: 'BOL', code: 'RPO', name: 'Real Potosi', idol: 'Andrada', light: '#fca5a5', dark: '#881337' },
+        { id: 'bol', country: 'BOL', code: 'BOL', name: 'Bolivar', idol: 'Botero', light: '#93c5fd', dark: '#1d4ed8' },
+        { id: 'alw', country: 'BOL', code: 'ALW', name: 'Always Ready', idol: 'Saucedo', light: '#fca5a5', dark: '#991b1b' },
+
+        { id: 'ali', country: 'PER', code: 'ALI', name: 'Alianza Lima', idol: 'Cubillas', light: '#93c5fd', dark: '#1e3a8a' },
+        { id: 'uni', country: 'PER', code: 'UNI', name: 'Universitario', idol: 'Lolo Fernandez', light: '#fef08a', dark: '#7f1d1d' },
+        { id: 'mel', country: 'PER', code: 'MEL', name: 'Melgar', idol: 'Cuesta', light: '#fca5a5', dark: '#111827' },
+        { id: 'shu', country: 'PER', code: 'SHU', name: 'Sport Huancayo', idol: 'Lliuya', light: '#86efac', dark: '#991b1b' },
+
+        { id: 'car', country: 'VEN', code: 'CAR', name: 'Carabobo', idol: 'Tortolero', light: '#86efac', dark: '#7f1d1d' },
+        { id: 'met', country: 'VEN', code: 'MET', name: 'Metropolitanos', idol: 'Vargas', light: '#d8b4fe', dark: '#111827' },
+        { id: 'tac', country: 'VEN', code: 'TAC', name: 'Dep. Tachira', idol: 'Rondon', light: '#fde047', dark: '#111827' },
+        { id: 'lag', country: 'VEN', code: 'LAG', name: 'Dep. La Guaira', idol: 'Flores', light: '#86efac', dark: '#1e3a8a' }
+      ];
+
+      const SURFACES = {
+        grass: { base: '#1b6b38', stripe: '#217c42', line: 'rgba(255,255,255,0.75)', damp: 0.978, bounce: 0.74 },
+        wet: { base: '#145338', stripe: '#196544', line: 'rgba(224,242,254,0.8)', damp: 0.986, bounce: 0.82 },
+        clay: { base: '#8c4a27', stripe: '#9c542e', line: 'rgba(255,247,237,0.75)', damp: 0.968, bounce: 0.66 },
+        turf: { base: '#165e63', stripe: '#1b7278', line: 'rgba(255,255,255,0.78)', damp: 0.982, bounce: 0.78 }
+      };
+
+      const DIFFS = {
+        easy: { aiSpd: 185, aiAccel: 820, shot: 0.95, err: 22, think: 0.16, orbSeek: 210 },
+        normal: { aiSpd: 245, aiAccel: 1120, shot: 1.15, err: 10, think: 0.09, orbSeek: 340 },
+        hard: { aiSpd: 315, aiAccel: 1480, shot: 1.35, err: 3, think: 0.04, orbSeek: 520 }
+      };
+
+      // Mayor chance de poderes malos (Congelado y Pesado)
+      const POWER_POOL = [
+        { id: 'turbo', label: 'TURBO', color: '#38bdf8', bad: false, dur: 6.0 },
+        { id: 'cannon', label: 'CANON', color: '#f97316', bad: false, dur: 6.5 },
+        { id: 'magnet', label: 'IMAN', color: '#c084fc', bad: false, dur: 6.0 },
+        { id: 'shield', label: 'ESCUDO', color: '#22c55e', bad: false, dur: 7.5 },
+        { id: 'freeze', label: 'CONGELADO', color: '#67e8f9', bad: true, dur: 3.2 },
+        { id: 'freeze', label: 'CONGELADO', color: '#67e8f9', bad: true, dur: 3.2 },
+        { id: 'heavy', label: 'PESADO', color: '#ef4444', bad: true, dur: 5.2 },
+        { id: 'heavy', label: 'PESADO', color: '#ef4444', bad: true, dur: 5.2 }
+      ];
+
+      const MUNDIAL_STAGES = ['16avos de Final', 'Octavos de Final', 'Semifinal', 'Final'];
+      const MUNDIAL_DIFFS = ['easy', 'normal', 'normal', 'hard'];
+
+      const LIB_STAGES = ['Cuartos de Final', 'Semifinal', 'Final'];
+      const LIB_DIFFS = ['easy', 'normal', 'hard'];
+
+      const state = {
+        mode: 'mundialito',
+        playerNation: 'arg',
+        rivalNation: 'bra',
+        country: 'ARG',
+        playerClub: 'riv',
+        rivalClub: 'boc',
+        bracketQueue: [],
+        diff: 'normal',
+        surface: 'grass',
+        stage: 0,
+        status: 'menu',
+        time: 90,
+        golden: false,
+        pScore: 0,
+        aScore: 0,
+        goalLock: 0,
+        orbTimer: 3.5,
+        aiTimer: 0,
+        aiTarget: { x: 680, y: 270 },
+        pKickCd: 0,
+        aKickCd: 0,
+        postCd: 0,
+        hitCd: 0,
+        swappedControls: false
+      };
+
+      const W = 960;
+      const H = 540;
+      const GOAL_H = 152;
+      const GOAL_TOP = (H - GOAL_H) / 2;
+      const GOAL_BOT = GOAL_TOP + GOAL_H;
+      const SUBSTEPS = 4;
+
+      const POSTS = [
+        { x: 0, y: GOAL_TOP, r: 7 },
+        { x: 0, y: GOAL_BOT, r: 7 },
+        { x: W, y: GOAL_TOP, r: 7 },
+        { x: W, y: GOAL_BOT, r: 7 }
+      ];
+
+      const player = { x: 230, y: H / 2, vx: 0, vy: 0, r: 25, effect: null, effectTimer: 0 };
+      const ai = { x: W - 230, y: H / 2, vx: 0, vy: 0, r: 25, effect: null, effectTimer: 0 };
+      const ball = { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 14 };
+      let orb = null;
+
+      const canvas = document.getElementById('pitch');
+      const ctx = canvas.getContext('2d');
+
+      function resize() {
+        const availW = Math.max(280, window.innerWidth - 12);
+        const availH = Math.max(180, window.innerHeight - 62);
+        const ratio = W / H;
+        let cw = availW;
+        let ch = cw / ratio;
+        if (ch > availH) {
+          ch = availH;
+          cw = ch * ratio;
+        }
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.style.width = `${Math.floor(cw)}px`;
+        canvas.style.height = `${Math.floor(ch)}px`;
+        canvas.width = Math.floor(cw * dpr);
+        canvas.height = Math.floor(ch * dpr);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      const startModal = document.getElementById('start-modal');
+      const pauseModal = document.getElementById('pause-modal');
+      const configModal = document.getElementById('config-modal');
+      const banner = document.getElementById('banner');
+
+      let bannerTimer = null;
+      function showBanner(msg, ms) {
+        banner.textContent = msg;
+        banner.classList.add('show');
+        clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(() => banner.classList.remove('show'), ms || 1300);
+      }
+
+      function getStageList() {
+        return state.mode === 'libertadores' ? LIB_STAGES : MUNDIAL_STAGES;
+      }
+
+      function getTeamsPair() {
+        if (state.mode === 'libertadores') {
+          const p = CLUBS.find(c => c.id === state.playerClub) || CLUBS[0];
+          const a = CLUBS.find(c => c.id === state.rivalClub) || CLUBS[1];
+          return { p, a };
+        }
+        const p = NATIONS.find(n => n.id === state.playerNation) || NATIONS[0];
+        const a = NATIONS.find(n => n.id === state.rivalNation) || NATIONS[1];
+        return { p, a };
+      }
+
+      function buildBracketQueue() {
+        const isLib = state.mode === 'libertadores';
+        const pool = isLib ? CLUBS.map(c => c.id) : NATIONS.map(n => n.id);
+        const myId = isLib ? state.playerClub : state.playerNation;
+        const firstRival = isLib ? state.rivalClub : state.rivalNation;
+        const needed = isLib ? LIB_STAGES.length : MUNDIAL_STAGES.length;
+
+        const queue = [firstRival];
+        const candidates = pool.filter(id => id !== myId && !queue.includes(id));
+        for (let i = candidates.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+        }
+        while (queue.length < needed && candidates.length > 0) {
+          queue.push(candidates.shift());
+        }
+        return queue;
+      }
+
+      function applyCurrentRivalFromQueue() {
+        const nextId = state.bracketQueue[state.stage];
+        if (!nextId) return;
+        if (state.mode === 'libertadores') state.rivalClub = nextId;
+        else state.rivalNation = nextId;
+      }
+
+      function syncEffectBadges() {
+        const bP = document.getElementById('badge-p');
+        const bA = document.getElementById('badge-a');
+        if (player.effect) {
+          bP.textContent = `TU: ${player.effect.label} (${player.effectTimer.toFixed(1)}s)`;
+          bP.style.color = player.effect.color;
+          bP.classList.add('show');
+        } else {
+          bP.classList.remove('show');
+        }
+        if (ai.effect) {
+          bA.textContent = `RIVAL: ${ai.effect.label} (${ai.effectTimer.toFixed(1)}s)`;
+          bA.style.color = ai.effect.color;
+          bA.classList.add('show');
+        } else {
+          bA.classList.remove('show');
+        }
+      }
+
+      function syncHud() {
+        const { p, a } = getTeamsPair();
+        document.getElementById('hud-p-code').textContent = p.code;
+        document.getElementById('hud-a-code').textContent = a.code;
+        document.getElementById('hud-p-dot').style.background = p.light;
+        document.getElementById('hud-a-dot').style.background = a.light;
+        document.getElementById('hud-p-score').textContent = state.pScore;
+        document.getElementById('hud-a-score').textContent = state.aScore;
+
+        const tEl = document.getElementById('hud-timer');
+        if (state.golden) {
+          tEl.textContent = 'GOL ORO';
+        } else {
+          const s = Math.max(0, Math.ceil(state.time));
+          tEl.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+        }
+        syncEffectBadges();
+      }
+
+      function renderSelectors() {
+        const isLib = state.mode === 'libertadores';
+        document.getElementById('nation-panel').style.display = isLib ? 'none' : 'block';
+        document.getElementById('club-panel').style.display = isLib ? 'block' : 'none';
+
+        const infoEl = document.getElementById('mode-info');
+        if (state.mode === 'mundialito') {
+          infoEl.textContent = `Mundialito (16 selecciones): ${MUNDIAL_STAGES.join(' -> ')}. Cambia de rival en cada fase.`;
+        } else if (state.mode === 'libertadores') {
+          infoEl.textContent = `Libertadores: ${LIB_STAGES.join(' -> ')}. Cambia de rival club en cada fase.`;
+        } else {
+          infoEl.textContent = 'Amistoso 1v1: partido directo a 1:30 con poderes buenos/malos y Gol de Oro.';
+        }
+
+        const pNatBox = document.getElementById('player-nation-group');
+        const rNatBox = document.getElementById('rival-nation-group');
+        pNatBox.innerHTML = '';
+        rNatBox.innerHTML = '';
+
+        NATIONS.forEach(n => {
+          const b1 = document.createElement('button');
+          b1.type = 'button';
+          b1.className = 'pick' + (n.id === state.playerNation ? ' active' : '');
+          b1.textContent = `${n.name} (${n.idol})`;
+          b1.onclick = () => {
+            Sound.unlock();
+            state.playerNation = n.id;
+            if (state.rivalNation === n.id) {
+              const other = NATIONS.find(x => x.id !== n.id);
+              if (other) state.rivalNation = other.id;
+            }
+            renderSelectors();
+            syncHud();
+          };
+          pNatBox.appendChild(b1);
+
+          const b2 = document.createElement('button');
+          b2.type = 'button';
+          b2.className = 'pick' + (n.id === state.rivalNation ? ' active' : '');
+          b2.textContent = `${n.name} (${n.idol})`;
+          b2.onclick = () => {
+            Sound.unlock();
+            state.rivalNation = n.id;
+            renderSelectors();
+            syncHud();
+          };
+          rNatBox.appendChild(b2);
+        });
+
+        const cBox = document.getElementById('country-group');
+        cBox.innerHTML = '';
+        COUNTRIES.forEach(code => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pick' + (code === state.country ? ' active' : '');
+          btn.textContent = code;
+          btn.onclick = () => {
+            Sound.unlock();
+            state.country = code;
+            const list = CLUBS.filter(c => c.country === code);
+            if (list.length > 0 && !list.some(c => c.id === state.playerClub)) {
+              state.playerClub = list[0].id;
+            }
+            renderSelectors();
+            syncHud();
+          };
+          cBox.appendChild(btn);
+        });
+
+        const pClubBox = document.getElementById('player-club-group');
+        const rClubBox = document.getElementById('rival-club-group');
+        pClubBox.innerHTML = '';
+        rClubBox.innerHTML = '';
+
+        CLUBS.filter(c => c.country === state.country).forEach(c => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pick' + (c.id === state.playerClub ? ' active' : '');
+          btn.textContent = `${c.name} - ${c.idol}`;
+          btn.onclick = () => {
+            Sound.unlock();
+            state.playerClub = c.id;
+            renderSelectors();
+            syncHud();
+          };
+          pClubBox.appendChild(btn);
+        });
+
+        CLUBS.forEach(c => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pick' + (c.id === state.rivalClub ? ' active' : '');
+          btn.textContent = `${c.name} (${c.country}) - ${c.idol}`;
+          btn.onclick = () => {
+            Sound.unlock();
+            state.rivalClub = c.id;
+            renderSelectors();
+            syncHud();
+          };
+          rClubBox.appendChild(btn);
+        });
+      }
+
+      document.querySelectorAll('#mode-group .pick').forEach(btn => {
+        btn.onclick = () => {
+          Sound.unlock();
+          document.querySelectorAll('#mode-group .pick').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.mode = btn.dataset.mode;
+          renderSelectors();
+          syncHud();
+        };
+      });
+
+      document.querySelectorAll('#diff-group .pick').forEach(btn => {
+        btn.onclick = () => {
+          Sound.unlock();
+          document.querySelectorAll('#diff-group .pick').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.diff = btn.dataset.diff;
+        };
+      });
+
+      document.querySelectorAll('#surface-group .pick').forEach(btn => {
+        btn.onclick = () => {
+          Sound.unlock();
+          document.querySelectorAll('#surface-group .pick').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.surface = btn.dataset.surface;
+        };
+      });
+
+      renderSelectors();
+      syncHud();
+
+      function resetPositions(kickToPlayer) {
+        player.x = 230; player.y = H / 2; player.vx = 0; player.vy = 0;
+        player.effect = null; player.effectTimer = 0;
+
+        ai.x = W - 230; ai.y = H / 2; ai.vx = 0; ai.vy = 0;
+        ai.effect = null; ai.effectTimer = 0;
+
+        ball.x = W / 2; ball.y = H / 2;
+        ball.vx = (kickToPlayer ? -1 : 1) * 35;
+        ball.vy = (Math.random() - 0.5) * 25;
+
+        orb = null;
+        state.orbTimer = 3.5;
+        state.goalLock = 0;
+      }
+
+      function getDiffKey() {
+        if (state.mode === 'mundialito') return MUNDIAL_DIFFS[state.stage] || state.diff;
+        if (state.mode === 'libertadores') return LIB_DIFFS[state.stage] || state.diff;
+        return state.diff;
+      }
+
+      function startMatch(keepStage) {
+        Sound.unlock();
+        if (!keepStage) {
+          state.stage = 0;
+          state.bracketQueue = buildBracketQueue();
+        }
+        applyCurrentRivalFromQueue();
+
+        state.pScore = 0;
+        state.aScore = 0;
+        state.time = 90;
+        state.golden = false;
+        state.status = 'playing';
+
+        const { p, a } = getTeamsPair();
+        if (state.mode === 'mundialito' || state.mode === 'libertadores') {
+          const stages = getStageList();
+          showBanner(`${stages[state.stage]}: ${p.name} vs ${a.name}`, 1550);
+        } else {
+          showBanner(`${p.name} vs ${a.name}`, 1200);
+        }
+
+        resetPositions(true);
+        syncHud();
+        startModal.classList.remove('open');
+        pauseModal.classList.remove('open');
+        Sound.whistle();
+      }
+
+      document.getElementById('btn-start-game').onclick = () => {
+        const stages = getStageList();
+        if (state.status === 'ended' && (state.mode === 'mundialito' || state.mode === 'libertadores')) {
+          if (state.pScore > state.aScore && state.stage < stages.length - 1) {
+            state.stage += 1;
+            startMatch(true);
+            return;
+          }
+        }
+        startMatch(false);
+      };
+
+      document.getElementById('hud-btn-pause').onclick = () => {
+        if (state.status === 'playing') {
+          state.status = 'paused';
+          pauseModal.classList.add('open');
+        }
+      };
+
+      document.getElementById('btn-resume-game').onclick = () => {
+        if (state.status === 'paused') {
+          state.status = 'playing';
+          pauseModal.classList.remove('open');
+        }
+      };
+
+      document.getElementById('btn-back-menu').onclick = () => {
+        state.status = 'menu';
+        document.getElementById('modal-title').textContent = 'Futbol Chapas: Mundialito y Libertadores';
+        document.getElementById('modal-sub').textContent = 'Elegi modo, tu seleccion o club y rival. Empates a 0:00 van a Gol de Oro.';
+        document.getElementById('btn-start-game').textContent = 'EMPEZAR PARTIDO';
+        pauseModal.classList.remove('open');
+        startModal.classList.add('open');
+      };
+
+      let returnPause = false;
+      function openConfig(fromPause) {
+        returnPause = !!fromPause;
+        if (state.status === 'playing') state.status = 'paused';
+        pauseModal.classList.remove('open');
+        configModal.classList.add('open');
+      }
+
+      document.getElementById('start-btn-config').onclick = () => openConfig(false);
+      document.getElementById('hud-btn-config').onclick = () => openConfig(state.status === 'playing');
+      document.getElementById('pause-btn-config').onclick = () => openConfig(true);
+
+      document.getElementById('btn-close-config').onclick = () => {
+        configModal.classList.remove('open');
+        if (returnPause) pauseModal.classList.add('open');
+        else if (state.status === 'paused') state.status = 'playing';
+      };
+
+      document.getElementById('btn-toggle-audio').onclick = (e) => {
+        const next = !Sound.isOn();
+        Sound.setOn(next);
+        e.currentTarget.textContent = next ? 'Activado' : 'Desactivado';
+        e.currentTarget.classList.toggle('active', next);
+        if (next) Sound.unlock();
+      };
+
+      document.getElementById('btn-toggle-fs').onclick = async () => {
+        try {
+          if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+            await document.documentElement.requestFullscreen();
+          } else if (document.fullscreenElement && document.exitFullscreen) {
+            await document.exitFullscreen();
+          }
+        } catch (_) {}
+      };
+
+      document.getElementById('btn-swap-controls').onclick = () => {
+        state.swappedControls = !state.swappedControls;
+        const jb = document.getElementById('joy-base');
+        const jk = document.getElementById('joy-knob');
+        const kb = document.getElementById('btn-kick');
+        if (state.swappedControls) {
+          jb.style.left = '86%'; jk.style.left = '86%';
+          kb.style.right = 'auto'; kb.style.left = '10%';
+        } else {
+          jb.style.left = '14%'; jk.style.left = '14%';
+          kb.style.left = 'auto'; kb.style.right = '10%';
+        }
+      };
+
+      const keys = Object.create(null);
+      window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if (e.code === 'Space' && state.status === 'playing') {
+          e.preventDefault();
+          kickChip(player, true);
+        }
+      });
+      window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+      const joyBase = document.getElementById('joy-base');
+      const joyKnob = document.getElementById('joy-knob');
+      let joyId = null;
+      const joyVec = { x: 0, y: 0 };
+      const JOY_R = 38;
+
+      function setJoy(dx, dy) {
+        const d = Math.hypot(dx, dy);
+        const c = Math.min(d, JOY_R);
+        const ang = d > 0.001 ? Math.atan2(dy, dx) : 0;
+        const ox = Math.cos(ang) * c;
+        const oy = Math.sin(ang) * c;
+        joyKnob.style.transform = `translate(${ox}px, ${oy}px)`;
+        joyVec.x = (c / JOY_R) * Math.cos(ang);
+        joyVec.y = (c / JOY_R) * Math.sin(ang);
+      }
+
+      joyBase.addEventListener('pointerdown', (e) => {
+        if (state.status !== 'playing') return;
+        e.preventDefault();
+        Sound.unlock();
+        joyId = e.pointerId;
+        joyBase.setPointerCapture(e.pointerId);
+        const r = joyBase.getBoundingClientRect();
+        setJoy(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+      });
+
+      joyBase.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== joyId) return;
+        const r = joyBase.getBoundingClientRect();
+        setJoy(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+      });
+
+      function endJoy(e) {
+        if (e.pointerId === joyId) { joyId = null; setJoy(0, 0); }
+      }
+      joyBase.addEventListener('pointerup', endJoy);
+      joyBase.addEventListener('pointercancel', endJoy);
+
+      document.getElementById('btn-kick').addEventListener('pointerdown', (e) => {
+        if (state.status !== 'playing') return;
+        e.preventDefault();
+        Sound.unlock();
+        kickChip(player, true);
+      });
+
+      function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+      function kickChip(chip, isPlayer) {
+        if (chip.effect?.id === 'freeze') return;
+        if (isPlayer && state.pKickCd > 0) return;
+        if (!isPlayer && state.aKickCd > 0) return;
+
+        const dx = ball.x - chip.x;
+        const dy = ball.y - chip.y;
+        const dist = Math.hypot(dx, dy);
+        const reach = chip.r + ball.r + 34;
+        const cfg = DIFFS[getDiffKey()];
+
+        const heavyMult = chip.effect?.id === 'heavy' ? 0.55 : 1.0;
+        const cannonMult = chip.effect?.id === 'cannon' ? 1.45 : 1.0;
+
+        if (isPlayer) {
+          state.pKickCd = 0.22;
+          const mx = dist > 0.001 ? dx / dist : 1;
+          const my = dist > 0.001 ? dy / dist : 0;
+          chip.vx += mx * 115 * heavyMult;
+          chip.vy += my * 115 * heavyMult;
+        } else {
+          state.aKickCd = 0.28;
+        }
+
+        if (dist <= reach) {
+          const nx = dist > 0.001 ? dx / dist : (isPlayer ? 1 : -1);
+          const ny = dist > 0.001 ? dy / dist : 0;
+          const spd = 420 * (isPlayer ? 0.98 : cfg.shot) * cannonMult * (chip.effect?.id === 'heavy' ? 0.72 : 1.0);
+
+          if (isPlayer && chip.x < ball.x) {
+            const ty = clamp(ball.y + (ball.y - H / 2) * 0.25, GOAL_TOP + 20, GOAL_BOT - 20);
+            const gdx = W - ball.x;
+            const gdy = ty - ball.y;
+            const gl = Math.hypot(gdx, gdy) || 1;
+            ball.vx = (gdx / gl) * spd;
+            ball.vy = (gdy / gl) * spd;
+          } else if (!isPlayer && chip.x > ball.x) {
+            const ty = clamp(H / 2 + (Math.random() - 0.5) * (GOAL_H - 36), GOAL_TOP + 18, GOAL_BOT - 18);
+            const gdx = 0 - ball.x;
+            const gdy = ty - ball.y;
+            const gl = Math.hypot(gdx, gdy) || 1;
+            ball.vx = (gdx / gl) * spd;
+            ball.vy = (gdy / gl) * spd;
+          } else {
+            ball.vx = nx * spd;
+            ball.vy = ny * spd;
+          }
+          Sound.kick();
+        }
+      }
+
+      function giveEffect(chip, isPlayer, pwr) {
+        chip.effect = pwr;
+        chip.effectTimer = pwr.dur;
+        if (pwr.id === 'freeze') {
+          chip.vx = 0;
+          chip.vy = 0;
+        }
+        if (pwr.bad) Sound.powerBad();
+        else Sound.powerGood();
+
+        const who = isPlayer ? 'TU CHAPA' : 'RIVAL';
+        showBanner(`${who}: ${pwr.label}`, 1100);
+      }
+
+      function updatePowers(dt) {
+        if (player.effect) {
+          player.effectTimer -= dt;
+          if (player.effectTimer <= 0) player.effect = null;
+        }
+        if (ai.effect) {
+          ai.effectTimer -= dt;
+          if (ai.effectTimer <= 0) ai.effect = null;
+        }
+
+        if (!orb && state.goalLock <= 0) {
+          state.orbTimer -= dt;
+          if (state.orbTimer <= 0) {
+            const pwr = POWER_POOL[Math.floor(Math.random() * POWER_POOL.length)];
+            orb = {
+              x: W * (0.28 + Math.random() * 0.44),
+              y: H * (0.22 + Math.random() * 0.56),
+              r: 17,
+              pwr
+            };
+            state.orbTimer = 6.5;
+          }
+        }
+
+        if (orb) {
+          if (Math.hypot(player.x - orb.x, player.y - orb.y) <= player.r + orb.r) {
+            giveEffect(player, true, orb.pwr);
+            orb = null;
+          } else if (Math.hypot(ai.x - orb.x, ai.y - orb.y) <= ai.r + orb.r) {
+            giveEffect(ai, false, orb.pwr);
+            orb = null;
+          }
+        }
+
+        if (player.effect?.id === 'magnet') {
+          const dx = player.x - ball.x, dy = player.y - ball.y, d = Math.hypot(dx, dy);
+          if (d > 1 && d < 220) { ball.vx += (dx / d) * 320 * dt; ball.vy += (dy / d) * 320 * dt; }
+        }
+        if (ai.effect?.id === 'magnet') {
+          const dx = ai.x - ball.x, dy = ai.y - ball.y, d = Math.hypot(dx, dy);
+          if (d > 1 && d < 240) { ball.vx += (dx / d) * 340 * dt; ball.vy += (dy / d) * 340 * dt; }
+        }
+      }
+
+      function updatePlayer(dt) {
+        if (player.effect?.id === 'freeze') {
+          player.vx = 0;
+          player.vy = 0;
+          return;
+        }
+
+        let ix = joyVec.x;
+        let iy = joyVec.y;
+        if (keys['ArrowLeft'] || keys['KeyA']) ix -= 1;
+        if (keys['ArrowRight'] || keys['KeyD']) ix += 1;
+        if (keys['ArrowUp'] || keys['KeyW']) iy -= 1;
+        if (keys['ArrowDown'] || keys['KeyS']) iy += 1;
+
+        const len = Math.hypot(ix, iy);
+        if (len > 1) { ix /= len; iy /= len; }
+
+        let mult = 1.0;
+        if (player.effect?.id === 'turbo') mult = 1.32;
+        else if (player.effect?.id === 'heavy') mult = 0.58;
+
+        const accel = 1180 * mult;
+        const maxSpd = 255 * mult;
+        player.vx += ix * accel * dt;
+        player.vy += iy * accel * dt;
+        player.vx *= Math.pow(0.015, dt);
+        player.vy *= Math.pow(0.015, dt);
+
+        const spd = Math.hypot(player.vx, player.vy);
+        if (spd > maxSpd) { player.vx = (player.vx / spd) * maxSpd; player.vy = (player.vy / spd) * maxSpd; }
+
+        player.x = clamp(player.x + player.vx * dt, player.r + 4, W - player.r - 4);
+        player.y = clamp(player.y + player.vy * dt, player.r + 4, H - player.r - 4);
+      }
+
+      function updateAI(dt) {
+        if (ai.effect?.id === 'freeze') {
+          ai.vx = 0;
+          ai.vy = 0;
+          return;
+        }
+
+        const cfg = DIFFS[getDiffKey()];
+        state.aiTimer -= dt;
+        if (state.aiTimer <= 0) {
+          state.aiTimer = cfg.think;
+          const px = clamp(ball.x + ball.vx * 0.18, 60, W - 60);
+          const py = clamp(ball.y + ball.vy * 0.18, 50, H - 50);
+          const orbDist = orb ? Math.hypot(orb.x - ai.x, orb.y - ai.y) : Infinity;
+
+          // Evita goles en contra: si la pelota viene hacia el arco rival, se planta a cubrirlo
+          if (ball.vx < -40 && ball.x > W * 0.52) {
+            state.aiTarget.x = Math.max(ai.x, W - 56);
+            state.aiTarget.y = clamp(py, GOAL_TOP + 22, GOAL_BOT - 22);
+          } else if (orb && !orb.pwr.bad && orbDist < cfg.orbSeek) {
+            state.aiTarget.x = orb.x;
+            state.aiTarget.y = orb.y;
+          } else {
+            const offsetX = ai.x > ball.x ? 14 : -10;
+            state.aiTarget.x = clamp(px + offsetX, 60, W - 46) + (Math.random() - 0.5) * cfg.err;
+            state.aiTarget.y = clamp(py + (Math.random() - 0.5) * cfg.err, 45, H - 45);
+          }
+        }
+
+        let mult = 1.0;
+        if (ai.effect?.id === 'turbo') mult = 1.32;
+        else if (ai.effect?.id === 'heavy') mult = 0.6;
+
+        const dx = state.aiTarget.x - ai.x;
+        const dy = state.aiTarget.y - ai.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 4) {
+          ai.vx += (dx / dist) * cfg.aiAccel * mult * dt;
+          ai.vy += (dy / dist) * cfg.aiAccel * mult * dt;
+        }
+        ai.vx *= Math.pow(0.015, dt);
+        ai.vy *= Math.pow(0.015, dt);
+
+        const spd = Math.hypot(ai.vx, ai.vy);
+        const cap = cfg.aiSpd * mult;
+        if (spd > cap) { ai.vx = (ai.vx / spd) * cap; ai.vy = (ai.vy / spd) * cap; }
+
+        ai.x = clamp(ai.x + ai.vx * dt, ai.r + 4, W - ai.r - 4);
+        ai.y = clamp(ai.y + ai.vy * dt, ai.r + 4, H - ai.r - 4);
+
+        // Solo patea si no va a empujar la pelota hacia su propio arco
+        if (Math.hypot(ball.x - ai.x, ball.y - ai.y) < ai.r + ball.r + 16 && ai.x > 75) {
+          kickChip(ai, false);
+        }
+      }
+
+      function collideChips() {
+        const dx = ai.x - player.x;
+        const dy = ai.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = player.r + ai.r;
+        if (dist > 0.0001 && dist < minDist) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const ov = minDist - dist;
+          player.x = clamp(player.x - nx * ov * 0.5, player.r + 4, W - player.r - 4);
+          player.y = clamp(player.y - ny * ov * 0.5, player.r + 4, H - player.r - 4);
+          ai.x = clamp(ai.x + nx * ov * 0.5, ai.r + 4, W - ai.r - 4);
+          ai.y = clamp(ai.y + ny * ov * 0.5, ai.r + 4, H - ai.r - 4);
+
+          const vn = (ai.vx - player.vx) * nx + (ai.vy - player.vy) * ny;
+          if (vn < 0) {
+            const imp = (-(1 + 0.78) * vn) / 2;
+            player.vx -= imp * nx; player.vy -= imp * ny;
+            ai.vx += imp * nx; ai.vy += imp * ny;
+            if (state.hitCd <= 0) { Sound.hit(); state.hitCd = 0.08; }
+          }
+        }
+      }
+
+      function collideChipBall(chip) {
+        const dx = ball.x - chip.x;
+        const dy = ball.y - chip.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = chip.r + ball.r;
+        if (dist > 0.0001 && dist < minDist) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          ball.x += nx * (minDist - dist);
+          ball.y += ny * (minDist - dist);
+          const sep = (ball.vx - chip.vx) * nx + (ball.vy - chip.vy) * ny;
+          if (sep < 0) {
+            const cannon = chip.effect?.id === 'cannon' ? 1.3 : 1.0;
+            const imp = -(1 + 0.72) * sep * cannon;
+            ball.vx += nx * imp + chip.vx * 0.25;
+            ball.vy += ny * imp + chip.vy * 0.25;
+            Sound.kick();
+          }
+        }
+      }
+
+      function collidePosts() {
+        for (let i = 0; i < POSTS.length; i++) {
+          const p = POSTS[i];
+          const dx = ball.x - p.x;
+          const dy = ball.y - p.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = ball.r + p.r;
+          if (dist > 0.0001 && dist < minDist) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            ball.x += nx * (minDist - dist);
+            ball.y += ny * (minDist - dist);
+            const vn = ball.vx * nx + ball.vy * ny;
+            if (vn < 0) {
+              ball.vx -= (1 + 0.82) * vn * nx;
+              ball.vy -= (1 + 0.82) * vn * ny;
+              if (state.postCd <= 0) {
+                Sound.post();
+                state.postCd = 0.12;
+                showBanner('PALO!', 800);
+              }
+            }
+          }
+        }
+      }
+
+      function finishMatch(winner) {
+        state.status = 'ended';
+        Sound.whistle();
+        const { p, a } = getTeamsPair();
+        const title = document.getElementById('modal-title');
+        const sub = document.getElementById('modal-sub');
+        const btn = document.getElementById('btn-start-game');
+
+        if (state.mode === 'mundialito' || state.mode === 'libertadores') {
+          const stages = getStageList();
+          const cup = state.mode === 'libertadores' ? 'LIBERTADORES' : 'MUNDIALITO';
+          if (winner === 'player') {
+            if (state.stage < stages.length - 1) {
+              const nextStageName = stages[state.stage + 1];
+              const nextRivalId = state.bracketQueue[state.stage + 1];
+              const nextRival = (state.mode === 'libertadores'
+                ? CLUBS.find(c => c.id === nextRivalId)
+                : NATIONS.find(n => n.id === nextRivalId)) || a;
+              title.textContent = `Ganaste ${stages[state.stage]}!`;
+              sub.textContent = `${p.name} ${state.pScore} - ${state.aScore} ${a.name}. Siguiente rival: ${nextRival.name} (${nextStageName}).`;
+              btn.textContent = `Jugar ${nextStageName}`;
+            } else {
+              title.textContent = `${p.name.toUpperCase()} CAMPEON DE ${cup}!`;
+              sub.textContent = `Resultado final: ${p.name} ${state.pScore} - ${state.aScore} ${a.name}.`;
+              btn.textContent = 'Jugar de nuevo';
+            }
+          } else {
+            title.textContent = `Eliminado en ${stages[state.stage]}`;
+            sub.textContent = `${p.name} ${state.pScore} - ${state.aScore} ${a.name}.`;
+            btn.textContent = 'Reintentar torneo';
+          }
+        } else {
+          title.textContent = winner === 'player' ? `Gano ${p.name}!` : `Gano ${a.name}`;
+          sub.textContent = `Resultado final: ${p.name} ${state.pScore} - ${state.aScore} ${a.name}.`;
+          btn.textContent = 'Jugar revancha';
+        }
+        startModal.classList.add('open');
+      }
+
+      function onGoal(side) {
+        if (state.goalLock > 0) return;
+        state.goalLock = 1.5;
+        Sound.goal();
+        const { p, a } = getTeamsPair();
+        if (side === 'player') {
+          state.pScore += 1;
+          showBanner(state.golden ? `GOL DE ORO DE ${p.code}!` : `GOL DE ${p.code}!`, 1400);
+        } else {
+          state.aScore += 1;
+          showBanner(state.golden ? `GOL DE ORO DE ${a.code}` : `GOL DE ${a.code}`, 1400);
+        }
+        syncHud();
+
+        if (state.golden) {
+          setTimeout(() => finishMatch(side), 1000);
+        } else {
+          setTimeout(() => {
+            if (state.status === 'playing') {
+              resetPositions(side === 'ai');
+              Sound.whistle();
+            }
+          }, 1250);
+        }
+      }
+
+      function stepBall(subDt, surf, damp) {
+        ball.x += ball.vx * subDt;
+        ball.y += ball.vy * subDt;
+        ball.vx *= damp;
+        ball.vy *= damp;
+
+        if (ball.y - ball.r < 0) { ball.y = ball.r; ball.vy = Math.abs(ball.vy) * surf.bounce; Sound.hit(); }
+        else if (ball.y + ball.r > H) { ball.y = H - ball.r; ball.vy = -Math.abs(ball.vy) * surf.bounce; Sound.hit(); }
+
+        collidePosts();
+
+        const inGoalY = ball.y > GOAL_TOP + 6 && ball.y < GOAL_BOT - 6;
+        if (ball.x + ball.r > W) {
+          if (inGoalY) { onGoal('player'); return true; }
+          ball.x = W - ball.r; ball.vx = -Math.abs(ball.vx) * surf.bounce; Sound.hit();
+        }
+        if (ball.x - ball.r < 0) {
+          if (inGoalY) {
+            if (player.effect?.id === 'shield') {
+              player.effect = null;
+              ball.x = ball.r + 12;
+              ball.vx = Math.abs(ball.vx) * 1.1 + 140;
+              showBanner('ESCUDO SALVADOR!', 1100);
+              Sound.powerGood();
+            } else {
+              onGoal('ai');
+              return true;
+            }
+          } else {
+            ball.x = ball.r; ball.vx = Math.abs(ball.vx) * surf.bounce; Sound.hit();
+          }
+        }
+
+        collideChips();
+        collideChipBall(player);
+        collideChipBall(ai);
+        return false;
+      }
+
+      function update(dt) {
+        if (state.status !== 'playing') return;
+        state.pKickCd = Math.max(0, state.pKickCd - dt);
+        state.aKickCd = Math.max(0, state.aKickCd - dt);
+        state.postCd = Math.max(0, state.postCd - dt);
+        state.hitCd = Math.max(0, state.hitCd - dt);
+
+        if (state.goalLock > 0) { state.goalLock -= dt; return; }
+
+        if (!state.golden) {
+          state.time -= dt;
+          if (state.time <= 0) {
+            state.time = 0;
+            if (state.pScore === state.aScore) {
+              state.golden = true;
+              showBanner('EMPATE! GOL DE ORO', 1600);
+            } else {
+              finishMatch(state.pScore > state.aScore ? 'player' : 'ai');
+              return;
+            }
+          }
+        }
+
+        updatePlayer(dt);
+        updateAI(dt);
+        updatePowers(dt);
+
+        const surf = SURFACES[state.surface] || SURFACES.grass;
+        const subDt = dt / SUBSTEPS;
+        const damp = Math.pow(surf.damp, subDt * 60);
+        for (let i = 0; i < SUBSTEPS; i++) {
+          if (stepBall(subDt, surf, damp)) break;
+        }
+        syncHud();
+      }
+
+      function drawChapa(chip, dark, light, code, idol) {
+        ctx.save();
+
+        // Nombre del maximo idolo arriba en letras blancas y tamano chico
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 11px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+        ctx.shadowBlur = 4;
+        ctx.fillText(idol, chip.x, chip.y - chip.r - 5);
+        ctx.shadowBlur = 0;
+
+        if (chip.effect?.id === 'shield') {
+          ctx.beginPath();
+          ctx.arc(chip.x, chip.y, chip.r + 6, 0, Math.PI * 2);
+          ctx.strokeStyle = '#4ade80';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.arc(chip.x, chip.y, chip.r, 0, Math.PI * 2);
+        const grad = ctx.createRadialGradient(chip.x - 5, chip.y - 5, 4, chip.x, chip.y, chip.r);
+        grad.addColorStop(0, light);
+        grad.addColorStop(1, dark);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = chip.effect ? chip.effect.color : '#fff';
+        ctx.stroke();
+
+        if (chip.effect?.id === 'freeze') {
+          ctx.beginPath();
+          ctx.arc(chip.x, chip.y, chip.r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(103, 232, 249, 0.42)';
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#fff';
+        ctx.font = '900 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(code, chip.x, chip.y + 0.5);
+        ctx.restore();
+      }
+
+      function render() {
+        const surf = SURFACES[state.surface] || SURFACES.grass;
+        ctx.save();
+        ctx.scale(canvas.width / W, canvas.height / H);
+
+        const stripes = 12;
+        const sw = W / stripes;
+        for (let i = 0; i < stripes; i++) {
+          ctx.fillStyle = i % 2 === 0 ? surf.base : surf.stripe;
+          ctx.fillRect(i * sw, 0, sw + 1, H);
+        }
+
+        ctx.strokeStyle = surf.line;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(14, 14, W - 28, H - 28);
+        ctx.beginPath();
+        ctx.moveTo(W / 2, 14); ctx.lineTo(W / 2, H - 14);
+        ctx.moveTo(W / 2 + 72, H / 2); ctx.arc(W / 2, H / 2, 72, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeRect(14, GOAL_TOP - 30, 106, GOAL_H + 60);
+        ctx.strokeRect(W - 120, GOAL_TOP - 30, 106, GOAL_H + 60);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+        ctx.fillRect(0, GOAL_TOP, 22, GOAL_H);
+        ctx.fillRect(W - 22, GOAL_TOP, 22, GOAL_H);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(0, GOAL_TOP, 22, GOAL_H);
+        ctx.strokeRect(W - 22, GOAL_TOP, 22, GOAL_H);
+
+        for (let i = 0; i < POSTS.length; i++) {
+          const p = POSTS[i];
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = '#fff';
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+        }
+
+        if (orb) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2);
+          ctx.fillStyle = orb.pwr.color;
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = orb.pwr.bad ? '#090d16' : '#fff';
+          ctx.stroke();
+
+          ctx.fillStyle = orb.pwr.bad ? '#090d16' : '#08120e';
+          ctx.font = '900 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(orb.pwr.bad ? '!' : '+', orb.x, orb.y + 0.5);
+          ctx.restore();
+        }
+
+        const { p, a } = getTeamsPair();
+        drawChapa(player, p.dark, p.light, p.code, p.idol);
+        drawChapa(ai, a.dark, a.light, a.code, a.idol);
+
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#0f172a';
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      let last = performance.now();
+      function loop(now) {
+        const dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
