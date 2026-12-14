@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Futbol Chapas 1v1: Mundialito y Libertadores</title>
+  <style>
+    :root {
+      --bg: #08120e;
+      --card: #102119;
+      --border: rgba(255, 255, 255, 0.16);
+      --green: #22c55e;
+      --green-dark: #15803d;
+      --gold: #facc15;
+      --text: #f4f8f5;
+      --muted: #9eb3a6;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #142c21 0%, #060c09 100%);
+    }
+
+    canvas#pitch {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 12px;
+      box-shadow: 0 16px 45px rgba(0, 0, 0, 0.7);
+      touch-action: none;
+    }
+
+    #hud {
+      position: fixed;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(8, 18, 14, 0.88);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(6px);
+      max-width: 96vw;
+    }
+
+    .hud-tag {
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.7);
+      display: inline-block;
+    }
+
+    .score {
+      font-size: 16px;
+      font-weight: 900;
+      padding: 2px 9px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.08);
+      white-space: nowrap;
+    }
+
+    .timer {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--gold);
+      min-width: 48px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    #effect-strip {
+      position: fixed;
+      top: 46px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 19;
+      display: flex;
+      gap: 8px;
+      pointer-events: none;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .effect-badge {
+      display: none;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(8, 18, 14, 0.9);
+      border: 1px solid rgba(255,255,255,0.22);
+    }
+
+    .effect-badge.show {
+      display: inline-block;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--green), var(--green-dark));
+      border: none;
+      color: #fff;
+      font-weight: 900;
+      padding: 11px 16px;
+      font-size: 14px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    #banner {
+      position: fixed;
+      top: 24%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.92);
+      z-index: 25;
+      padding: 10px 20px;
+      border-radius: 14px;
+      background: rgba(8, 18, 14, 0.94);
+      border: 2px solid var(--gold);
+      color: #fff;
+      font-size: clamp(16px, 3.5vw, 24px);
+      font-weight: 900;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      text-align: center;
+    }
+
+    #banner.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    #joy-base {
+      position: fixed;
+      left: 14%;
+      bottom: 18%;
+      width: 116px;
+      height: 116px;
+      margin-left: -58px;
+      margin-bottom: -58px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.09);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      z-index: 15;
+      touch-action: none;
+    }
+
+    #joy-knob {
+      position: fixed;
+      left: 14%;
+      bottom: 18%;
+      width: 48px;
+      height: 48px;
+      margin-left: -24px;
+      margin-bottom: -24px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.85);
+      border: 2px solid #fff;
+      z-index: 16;
+      pointer-events: none;
+    }
+
+    #btn-kick {
+      position: fixed;
+      right: 10%;
+      bottom: 18%;
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.55);
+      background: radial-gradient(circle at 35% 30%, #4ade80, #15803d);
+      color: #fff;
+      font-weight: 900;
+      font-size: 11px;
+      z-index: 16;
+      cursor: pointer;
+      touch-action: none;
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+
+    #btn-kick.cooldown {
+      opacity: 0.55;
+      background: radial-gradient(circle at 35% 30%, #64748b, #334155);
+    }
+
+    #btn-kick:active {
+      transform: scale(0.93);
+    }
+
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(4, 9, 7, 0.86);
+      backdrop-filter: blur(5px);
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .modal.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 580px;
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 18px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 900;
+    }
+
+    .sub {
+      margin: 0 0 10px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      margin: 10px 0 6px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+    }
+
+    .scroll-grid {
+      max-height: 150px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    @media (max-width: 480px) {
+      .grid-4 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .pick {
+      padding: 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .pick.active {
+      background: rgba(34, 197, 94, 0.24);
+      border-color: var(--green);
+      color: #dcfce7;
+    }
+
+    .info-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(250, 204, 21, 0.1);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      font-size: 12px;
+      color: #fef08a;
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .row-actions > .btn-primary {
+      flex: 1;
+    }
+
+    .setting-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      gap: 10px;
+    }
+
+    .setting-item:last-child {
+      border-bottom: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="hud">
+      <div class="hud-tag"><span class="dot" id="hud-p-dot"></span><span id="hud-p-code">ARG</span></div>
+      <div class="score"><span id="hud-p-score">0</span> - <span id="hud-a-score">0</span></div>
+      <div class="hud-tag"><span class="dot" id="hud-a-dot"></span><span id="hud-a-code">BRA</span></div>
+      <div class="timer" id="hud-timer">01:30</div>
+      <button class="btn" id="hud-btn-config" type="button">Config</button>
+      <button class="btn" id="hud-btn-pause" type="button">Pausa</button>
+    </div>
+
+    <div id="effect-strip">
+      <span class="effect-badge" id="badge-p"></span>
+      <span class="effect-badge" id="badge-a"></span>
+    </div>
+
+    <div id="banner">GOL!</div>
+    <canvas id="pitch"></canvas>
+
+    <div id="joy-base"></div>
+    <div id="joy-knob"></div>
+    <button id="btn-kick" type="button">IMPULSO</button>
+  </div>
+
+  <div class="modal open" id="start-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="modal-title">Futbol Chapas: Mundialito y Libertadores</h2>
+        <button class="btn" id="start-btn-config" type="button">Config</button>
+      </div>
+      <p class="sub" id="modal-sub">Elegi modo, tu seleccion o club y rival. Empates a 0:00 van a Gol de Oro.</p>
+
+      <div class="label">Modo</div>
+      <div class="grid-3" id="mode-group">
+        <button class="pick active" data-mode="mundialito" type="button">Mundialito</button>
+        <button class="pick" data-mode="libertadores" type="button">Libertadores</button>
+        <button class="pick" data-mode="amistoso" type="button">Amistoso</button>
+      </div>
+      <div class="info-box" id="mode-info"></div>
+
+      <div id="nation-panel">
+        <div class="label">Tu seleccion (16 selecciones)</div>
+        <div class="grid-4 scroll-grid" id="player-nation-group"></div>
+
+        <div class="label">Rival primera fase</div>
+        <div class="grid-4 scroll-grid" id="rival-nation-group"></div>
+      </div>
+
+      <div id="club-panel" style="display:none;">
+        <div class="label">Pais (Libertadores)</div>
+        <div class="grid-4" id="country-group"></div>
+
+        <div class="label">Tu club</div>
+        <div class="grid-2 scroll-grid" id="player-club-group"></div>
+
+        <div class="label">Rival primera fase</div>
+        <div class="grid-2 scroll-grid" id="rival-club-group"></div>
+      </div>
+
+      <div class="label">Dificultad base</div>
+      <div class="grid-4" id="diff-group">
+        <button class="pick" data-diff="easy" type="button">Facil</button>
+        <button class="pick active" data-diff="normal" type="button">Normal</button>
+        <button class="pick" data-diff="hard" type="button">Dificil</button>
+        <button class="pick" data-diff="impossible" type="button">Imposible</button>
+      </div>
+
+      <div class="label">Cancha</div>
+      <div class="grid-2" id="surface-group">
+        <button class="pick active" data-surface="grass" type="button">Cesped Clasico</button>
+        <button class="pick" data-surface="wet" type="button">Cancha Mojada</button>
+        <button class="pick" data-surface="clay" type="button">Tierra Batida</button>
+        <button class="pick" data-surface="turf" type="button">Sintetica</button>
+      </div>
+
+      <div class="row-actions">
+        <button class="btn-primary" id="btn-start-game" type="button">EMPEZAR PARTIDO</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="pause-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>Partido en pausa</h2>
+      </div>
+      <p class="sub">Que queres hacer?</p>
+      <div class="row-actions">
+        <button class="btn-primary" id="btn-resume-game" type="button">Reanudar</button>
+        <button class="btn" id="pause-btn-config" type="button">Config</button>
+        <button class="btn" id="btn-back-menu" type="button">Cambiar equipo / modo</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="config-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>Configuracion</h2>
+      </div>
+      <p class="sub">Ajusta sonido, pantalla y controles en pantalla</p>
+
+      <div class="setting-item">
+        <div>
+          <strong style="font-size:13px;">Sonido</strong><br />
+          <span style="font-size:12px;color:var(--muted);">Silbato, golpes, palos, poderes y gol</span>
+        </div>
+        <button class="pick active" id="btn-toggle-audio" type="button">Activado</button>
+      </div>
+
+      <div class="setting-item">
+        <div>
+          <strong style="font-size:13px;">Pantalla completa</strong><br />
+          <span style="font-size:12px;color:var(--muted);">Ocupa toda la pantalla</span>
+        </div>
+        <button class="btn" id="btn-toggle-fs" type="button">Activar</button>
+      </div>
+
+      <div class="setting-item">
+        <div>
+          <strong style="font-size:13px;">Controles en pantalla</strong><br />
+          <span style="font-size:12px;color:var(--muted);">Alternar lado del joystick y patear</span>
+        </div>
+        <button class="btn" id="btn-swap-controls" type="button">Cambiar lado</button>
+      </div>
+
+      <div class="row-actions">
+        <button class="btn-primary" id="btn-close-config" type="button">Listo</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const Sound = (() => {
+        let ctx = null;
+        let on = true;
+        function ensure() {
+          if (!on) return null;
+          if (!ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) ctx = new AC();
+          }
+          if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+          return ctx;
+        }
+        function beep(freq, dur, type, vol, delay, endFreq) {
+          const c = ensure();
+          if (!c) return;
+          try {
+            const t = c.currentTime + (delay || 0);
+            const osc = c.createOscillator();
+            const g = c.createGain();
+            osc.type = type || 'sine';
+            osc.frequency.setValueAtTime(freq, t);
+            if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.linearRampToValueAtTime(vol || 0.1, t + 0.01);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            osc.connect(g);
+            g.connect(c.destination);
+            osc.start(t);
+            osc.stop(t + dur + 0.02);
+          } catch (_) {}
+        }
+        return {
+          setOn(v) { on = !!v; },
+          isOn() { return on; },
+          unlock() { ensure(); },
+          whistle() { beep(2600, 0.25, 'triangle', 0.11, 0, 2250); },
+          kick() { beep(170, 0.08, 'sawtooth', 0.12, 0, 65); },
+          hit() { beep(120, 0.06, 'triangle', 0.09, 0, 60); },
+          post() { beep(430, 0.1, 'square', 0.12, 0, 210); },
+          powerGood() { beep(540, 0.09, 'sine', 0.11, 0, 880); },
+          powerBad() { beep(340, 0.16, 'sawtooth', 0.11, 0, 130); },
+          goal() {
+            beep(523, 0.13, 'triangle', 0.13, 0);
+            beep(659, 0.13, 'triangle', 0.13, 0.12);
+            beep(784, 0.24, 'triangle', 0.14, 0.24);
+          }
+        };
+      })();
+
+      const NATIONS = [
+        { id: 'arg', code: 'ARG', name: 'Argentina', idol: 'Messi', light: '#7dd3fc', dark: '#0369a1' },
+        { id: 'bra', code: 'BRA', name: 'Brasil', idol: 'Pele', light: '#fde047', dark: '#15803d' },
+        { id: 'fra', code: 'FRA', name: 'Francia', idol: 'Zidane', light: '#60a5fa', dark: '#1e3a8a' },
+        { id: 'esp', code: 'ESP', name: 'Espana', idol: 'Iniesta', light: '#f87171', dark: '#991b1b' },
+        { id: 'ger', code: 'ALE', name: 'Alemania', idol: 'Beckenbauer', light: '#f3f4f6', dark: '#111827' },
+        { id: 'uru', code: 'URU', name: 'Uruguay', idol: 'Suarez', light: '#93c5fd', dark: '#1d4ed8' },
+        { id: 'eng', code: 'ING', name: 'Inglaterra', idol: 'Bobby Charlton', light: '#ffffff', dark: '#b91c1c' },
+        { id: 'jpn', code: 'JPN', name: 'Japon', idol: 'Nakamura', light: '#fda4af', dark: '#1e293b' },
+        { id: 'ita', code: 'ITA', name: 'Italia', idol: 'Baggio', light: '#93c5fd', dark: '#1d4ed8' },
+        { id: 'ned', code: 'NED', name: 'Paises Bajos', idol: 'Cruyff', light: '#fdba74', dark: '#c2410c' },
+        { id: 'por', code: 'POR', name: 'Portugal', idol: 'Cristiano', light: '#fca5a5', dark: '#14532d' },
+        { id: 'mar', code: 'MAR', name: 'Marruecos', idol: 'Hakimi', light: '#fca5a5', dark: '#15803d' },
+        { id: 'col', code: 'COL', name: 'Colombia', idol: 'Valderrama', light: '#fde047', dark: '#1e3a8a' },
+        { id: 'mex', code: 'MEX', name: 'Mexico', idol: 'Hugo Sanchez', light: '#86efac', dark: '#14532d' },
+        { id: 'cro', code: 'CRO', name: 'Croacia', idol: 'Modric', light: '#fca5a5', dark: '#1d4ed8' },
+        { id: 'usa', code: 'USA', name: 'EE. UU.', idol: 'Donovan', light: '#93c5fd', dark: '#991b1b' }
+      ];
+
+      const COUNTRIES = ['ARG', 'BRA', 'COL', 'ECU', 'CHI', 'PAR', 'URU', 'BOL', 'PER', 'VEN'];
+
+      const CLUBS = [
+        { id: 'riv', country: 'ARG', code: 'RIV', name: 'River Plate', idol: 'Labruna', light: '#fca5a5', dark: '#b91c1c' },
+        { id: 'boc', country: 'ARG', code: 'BOC', name: 'Boca Juniors', idol: 'Riquelme', light: '#fde047', dark: '#1e3a8a' },
+        { id: 'bel', country: 'ARG', code: 'BEL', name: 'Belgrano', idol: 'Luifa Artime', light: '#93c5fd', dark: '#0f172a' },
+        { id: 'pla', country: 'ARG', code: 'PLA', name: 'Platense', idol: 'Palermo', light: '#d6d3d1', dark: '#5c2d16' },
+        { id: 'rcn', country: 'ARG', code: 'RCN', name: 'Rosario Central', idol: 'Di Maria', light: '#fde047', dark: '#1d4ed8' },
+        { id: 'aaa', country: 'ARG', code: 'AAAJ', name: 'Argentinos Jrs', idol: 'Maradona', light: '#fca5a5', dark: '#991b1b' },
+        { id: 'indr', country: 'ARG', code: 'INDR', name: 'Ind. Rivadavia', idol: 'Arce', light: '#60a5fa', dark: '#0f172a' },
+
+        { id: 'pal', country: 'BRA', code: 'PAL', name: 'Palmeiras', idol: 'Ademir', light: '#86efac', dark: '#14532d' },
+        { id: 'fla', country: 'BRA', code: 'FLA', name: 'Flamengo', idol: 'Zico', light: '#f87171', dark: '#111827' },
+        { id: 'cru', country: 'BRA', code: 'CRU', name: 'Cruzeiro', idol: 'Tostao', light: '#60a5fa', dark: '#1e3a8a' },
+        { id: 'flu', country: 'BRA', code: 'FLU', name: 'Fluminense', idol: 'Fred', light: '#fda4af', dark: '#581c2c' },
+        { id: 'bah', country: 'BRA', code: 'BAH', name: 'Bahia', idol: 'Bobo', light: '#93c5fd', dark: '#b91c1c' },
+        { id: 'cap', country: 'BRA', code: 'CAP', name: 'Ath. Paranaense', idol: 'Fernandinho', light: '#f87171', dark: '#18181b' },
+        { id: 'san', country: 'BRA', code: 'SAN', name: 'Santos', idol: 'Pele', light: '#ffffff', dark: '#111827' },
+        { id: 'gre', country: 'BRA', code: 'GRE', name: 'Gremio', idol: 'Renato', light: '#7dd3fc', dark: '#0f172a' },
+
+        { id: 'jun', country: 'COL', code: 'JUN', name: 'Junior', idol: 'Valderrama', light: '#fca5a5', dark: '#1e3a8a' },
+        { id: 'atn', country: 'COL', code: 'ATN', name: 'Atletico Nacional', idol: 'Higuita', light: '#86efac', dark: '#15803d' },
+        { id: 'sfe', country: 'COL', code: 'SFE', name: 'Santa Fe', idol: 'Omar Perez', light: '#ffffff', dark: '#b91c1c' },
+
+        { id: 'idv', country: 'ECU', code: 'IDV', name: 'Ind. del Valle', idol: 'Sornoza', light: '#c4b5fd', dark: '#111827' },
+        { id: 'mac', country: 'ECU', code: 'MAC', name: 'Macara', idol: 'Feraud', light: '#86efac', dark: '#14532d' },
+        { id: 'ucq', country: 'ECU', code: 'UCQ', name: 'U. Catolica', idol: 'Escalante', light: '#93c5fd', dark: '#1e3a8a' },
+
+        { id: 'col', country: 'CHI', code: 'COL', name: 'Colo-Colo', idol: 'Caszely', light: '#ffffff', dark: '#111827' },
+        { id: 'coq', country: 'CHI', code: 'COQ', name: 'Coquimbo Unido', idol: 'Cano', light: '#fde047', dark: '#111827' },
+        { id: 'uch', country: 'CHI', code: 'UCH', name: 'U. de Chile', idol: 'Salas', light: '#60a5fa', dark: '#1e3a8a' },
+
+        { id: 'oli', country: 'PAR', code: 'OLI', name: 'Olimpia', idol: 'Roque Santa Cruz', light: '#ffffff', dark: '#111827' },
+        { id: 'nacp', country: 'PAR', code: 'NACP', name: 'Nacional', idol: 'Cardozo', light: '#fca5a5', dark: '#1e3a8a' },
+        { id: 'lib', country: 'PAR', code: 'LIB', name: 'Libertad', idol: 'Gamarra', light: '#ffffff', dark: '#b91c1c' },
+        { id: 'rec', country: 'PAR', code: 'REC', name: 'Recoleta', idol: 'Benitez', light: '#86efac', dark: '#166534' },
+
+        { id: 'pen', country: 'URU', code: 'PEN', name: 'Penarol', idol: 'Spencer', light: '#fde047', dark: '#111827' },
+        { id: 'nacu', country: 'URU', code: 'NACU', name: 'Nacional', idol: 'Artime', light: '#93c5fd', dark: '#1e3a8a' },
+        { id: 'liv', country: 'URU', code: 'LIV', name: 'Liverpool', idol: 'Vecchio', light: '#fdba74', dark: '#312e81' },
+        { id: 'mct', country: 'URU', code: 'MCT', name: 'City Torque', idol: 'Pereira', light: '#7dd3fc', dark: '#1d4ed8' },
+
+        { id: 'str', country: 'BOL', code: 'STR', name: 'The Strongest', idol: 'Escobar', light: '#fde047', dark: '#111827' },
+        { id: 'rpo', country: 'BOL', code: 'RPO', name: 'Real Potosi', idol: 'Andrada', light: '#fca5a5', dark: '#881337' },
+        { id: 'bol', country: 'BOL', code: 'BOL', name: 'Bolivar', idol: 'Botero', light: '#93c5fd', dark: '#1d4ed8' },
+        { id: 'alw', country: 'BOL', code: 'ALW', name: 'Always Ready', idol: 'Saucedo', light: '#fca5a5', dark: '#991b1b' },
+
+        { id: 'ali', country: 'PER', code: 'ALI', name: 'Alianza Lima', idol: 'Cubillas', light: '#93c5fd', dark: '#1e3a8a' },
+        { id: 'uni', country: 'PER', code: 'UNI', name: 'Universitario', idol: 'Lolo Fernandez', light: '#fef08a', dark: '#7f1d1d' },
+        { id: 'mel', country: 'PER', code: 'MEL', name: 'Melgar', idol: 'Cuesta', light: '#fca5a5', dark: '#111827' },
+        { id: 'shu', country: 'PER', code: 'SHU', name: 'Sport Huancayo', idol: 'Lliuya', light: '#86efac', dark: '#991b1b' },
+
+        { id: 'car', country: 'VEN', code: 'CAR', name: 'Carabobo', idol: 'Tortolero', light: '#86efac', dark: '#7f1d1d' },
+        { id: 'met', country: 'VEN', code: 'MET', name: 'Metropolitanos', idol: 'Vargas', light: '#d8b4fe', dark: '#111827' },
+        { id: 'tac', country: 'VEN', code: 'TAC', name: 'Dep. Tachira', idol: 'Rondon', light: '#fde047', dark: '#111827' },
+        { id: 'lag', country: 'VEN', code: 'LAG', name: 'Dep. La Guaira', idol: 'Flores', light: '#86efac', dark: '#1e3a8a' }
+      ];
+
+      const SURFACES = {
+        grass: { base: '#1b6b38', stripe: '#217c42', line: 'rgba(255,255,255,0.75)', damp: 0.98, bounce: 0.92 },
+        wet: { base: '#145338', stripe: '#196544', line: 'rgba(224,242,254,0.8)', damp: 0.988, bounce: 0.96 },
+        clay: { base: '#8c4a27', stripe: '#9c542e', line: 'rgba(255,247,237,0.75)', damp: 0.972, bounce: 0.86 },
+        turf: { base: '#165e63', stripe: '#1b7278', line: 'rgba(255,255,255,0.78)', damp: 0.984, bounce: 0.94 }
+      };
+
+      const DIFFS = {
+        easy: { aiSpd: 170, aiAccel: 760, shot: 0.92, err: 24, think: 0.18, orbSeek: 180, kickCd: 0.36 },
+        normal: { aiSpd: 255, aiAccel: 1220, shot: 1.22, err: 8, think: 0.08, orbSeek: 380, kickCd: 0.24 },
+        hard: { aiSpd: 345, aiAccel: 1700, shot: 1.45, err: 2.5, think: 0.035, orbSeek: 650, kickCd: 0.17 },
+        impossible: { aiSpd: 455, aiAccel: 2450, shot: 1.78, err: 0.2, think: 0.01, orbSeek: 9999, kickCd: 0.11 }
+      };
+
+      const IMPULSE_COOLDOWN = 1.0;
+
+      const POWER_POOL = [
+        { id: 'turbo', label: 'TURBO', color: '#38bdf8', bad: false, dur: 6.0 },
+        { id: 'cannon', label: 'CANON', color: '#f97316', bad: false, dur: 6.5 },
+        { id: 'magnet', label: 'IMAN', color: '#c084fc', bad: false, dur: 6.0 },
+        { id: 'shield', label: 'ESCUDO ARCO', color: '#22c55e', bad: false, dur: 9.0 },
+        { id: 'freeze', label: 'CONGELADO', color: '#67e8f9', bad: true, dur: 3.2 },
+        { id: 'freeze', label: 'CONGELADO', color: '#67e8f9', bad: true, dur: 3.2 },
+        { id: 'heavy', label: 'PESADO', color: '#ef4444', bad: true, dur: 5.2 },
+        { id: 'heavy', label: 'PESADO', color: '#ef4444', bad: true, dur: 5.2 }
+      ];
+
+      const MUNDIAL_STAGES = ['16avos de Final', 'Octavos de Final', 'Semifinal', 'Final'];
+      const MUNDIAL_DIFFS = ['easy', 'normal', 'hard', 'impossible'];
+
+      const LIB_STAGES = ['Cuartos de Final', 'Semifinal', 'Final'];
+      const LIB_DIFFS = ['normal', 'hard', 'impossible'];
+
+      const state = {
+        mode: 'mundialito',
+        playerNation: 'arg',
+        rivalNation: 'bra',
+        country: 'ARG',
+        playerClub: 'riv',
+        rivalClub: 'boc',
+        bracketQueue: [],
+        diff: 'normal',
+        surface: 'grass',
+        stage: 0,
+        status: 'menu',
+        time: 90,
+        golden: false,
+        pScore: 0,
+        aScore: 0,
+        goalLock: 0,
+        orbTimer: 3.5,
+        aiTimer: 0,
+        aiTarget: { x: 740, y: 290 },
+        pKickCd: 0,
+        aKickCd: 0,
+        postCd: 0,
+        hitCd: 0,
+        swappedControls: false
+      };
+
+      const W = 1040;
+      const H = 580;
+      const GOAL_H = 160;
+      const GOAL_TOP = (H - GOAL_H) / 2;
+      const GOAL_BOT = GOAL_TOP + GOAL_H;
+      const SUBSTEPS = 4;
+
+      const POSTS = [
+        { x: 0, y: GOAL_TOP, r: 7 },
+        { x: 0, y: GOAL_BOT, r: 7 },
+        { x: W, y: GOAL_TOP, r: 7 },
+        { x: W, y: GOAL_BOT, r: 7 }
+      ];
+
+      const player = { x: 250, y: H / 2, vx: 0, vy: 0, r: 25, effect: null, effectTimer: 0 };
+      const ai = { x: W - 250, y: H / 2, vx: 0, vy: 0, r: 25, effect: null, effectTimer: 0 };
+      const ball = { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 14 };
+      let orb = null;
+      let goalShieldActive = false;
+
+      const canvas = document.getElementById('pitch');
+      const ctx = canvas.getContext('2d');
+      const kickBtn = document.getElementById('btn-kick');
+
+      function resize() {
+        const availW = Math.max(280, window.innerWidth - 12);
+        const availH = Math.max(180, window.innerHeight - 62);
+        const ratio = W / H;
+        let cw = availW;
+        let ch = cw / ratio;
+        if (ch > availH) {
+          ch = availH;
+          cw = ch * ratio;
+        }
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.style.width = `${Math.floor(cw)}px`;
+        canvas.style.height = `${Math.floor(ch)}px`;
+        canvas.width = Math.floor(cw * dpr);
+        canvas.height = Math.floor(ch * dpr);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      const startModal = document.getElementById('start-modal');
+      const pauseModal = document.getElementById('pause-modal');
+      const configModal = document.getElementById('config-modal');
+      const banner = document.getElementById('banner');
+
+      let bannerTimer = null;
+      function showBanner(msg, ms) {
+        banner.textContent = msg;
+        banner.classList.add('show');
+        clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(() => banner.classList.remove('show'), ms || 1300);
+      }
+
+      function getStageList() {
+        return state.mode === 'libertadores' ? LIB_STAGES : MUNDIAL_STAGES;
+      }
+
+      function getTeamsPair() {
+        if (state.mode === 'libertadores') {
+          const p = CLUBS.find(c => c.id === state.playerClub) || CLUBS[0];
+          const a = CLUBS.find(c => c.id === state.rivalClub) || CLUBS[1];
+          return { p, a };
+        }
+        const p = NATIONS.find(n => n.id === state.playerNation) || NATIONS[0];
+        const a = NATIONS.find(n => n.id === state.rivalNation) || NATIONS[1];
+        return { p, a };
+      }
+
+      function buildBracketQueue() {
+        const isLib = state.mode === 'libertadores';
+        const pool = isLib ? CLUBS.map(c => c.id) : NATIONS.map(n => n.id);
+        const myId = isLib ? state.playerClub : state.playerNation;
+        const firstRival = isLib ? state.rivalClub : state.rivalNation;
+        const needed = isLib ? LIB_STAGES.length : MUNDIAL_STAGES.length;
+
+        const queue = [firstRival];
+        const candidates = pool.filter(id => id !== myId && !queue.includes(id));
+        for (let i = candidates.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+        }
+        while (queue.length < needed && candidates.length > 0) {
+          queue.push(candidates.shift());
+        }
+        return queue;
+      }
+
+      function applyCurrentRivalFromQueue() {
+        const nextId = state.bracketQueue[state.stage];
+        if (!nextId) return;
+        if (state.mode === 'libertadores') state.rivalClub = nextId;
+        else state.rivalNation = nextId;
+      }
+
+      function syncEffectBadges() {
+        const bP = document.getElementById('badge-p');
+        const bA = document.getElementById('badge-a');
+        if (player.effect) {
+          bP.textContent = `TU: ${player.effect.label} (${player.effectTimer.toFixed(1)}s)`;
+          bP.style.color = player.effect.color;
