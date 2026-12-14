@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Futbol Chapas 1v1: Mundialito y Libertadores</title>
+  <style>
+    :root {
+      --bg: #08120e;
+      --card: #102119;
+      --border: rgba(255, 255, 255, 0.16);
+      --green: #22c55e;
+      --green-dark: #15803d;
+      --gold: #facc15;
+      --text: #f4f8f5;
+      --muted: #9eb3a6;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #142c21 0%, #060c09 100%);
+    }
+
+    canvas#pitch {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 12px;
+      box-shadow: 0 16px 45px rgba(0, 0, 0, 0.7);
+      touch-action: none;
+    }
+
+    #hud {
+      position: fixed;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(8, 18, 14, 0.88);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(6px);
+      max-width: 96vw;
+    }
+
+    .hud-tag {
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.7);
+      display: inline-block;
+    }
+
+    .score {
+      font-size: 16px;
+      font-weight: 900;
+      padding: 2px 9px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.08);
+      white-space: nowrap;
+    }
+
+    .timer {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--gold);
+      min-width: 48px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    #effect-strip {
+      position: fixed;
+      top: 46px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 19;
+      display: flex;
+      gap: 8px;
+      pointer-events: none;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .effect-badge {
+      display: none;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(8, 18, 14, 0.9);
+      border: 1px solid rgba(255,255,255,0.22);
+    }
+
+    .effect-badge.show {
+      display: inline-block;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--green), var(--green-dark));
+      border: none;
+      color: #fff;
+      font-weight: 900;
+      padding: 11px 16px;
+      font-size: 14px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    #banner {
+      position: fixed;
+      top: 24%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.92);
+      z-index: 25;
+      padding: 10px 20px;
+      border-radius: 14px;
+      background: rgba(8, 18, 14, 0.94);
+      border: 2px solid var(--gold);
+      color: #fff;
+      font-size: clamp(16px, 3.5vw, 24px);
+      font-weight: 900;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      text-align: center;
+    }
+
+    #banner.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    #joy-base {
+      position: fixed;
+      left: 14%;
+      bottom: 18%;
+      width: 116px;
+      height: 116px;
+      margin-left: -58px;
+      margin-bottom: -58px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.09);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      z-index: 15;
+      touch-action: none;
+    }
+
+    #joy-knob {
+      position: fixed;
+      left: 14%;
+      bottom: 18%;
+      width: 48px;
+      height: 48px;
+      margin-left: -24px;
+      margin-bottom: -24px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.85);
+      border: 2px solid #fff;
+      z-index: 16;
+      pointer-events: none;
+    }
+
+    #btn-kick {
+      position: fixed;
+      right: 10%;
+      bottom: 18%;
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.55);
+      background: radial-gradient(circle at 35% 30%, #4ade80, #15803d);
+      color: #fff;
+      font-weight: 900;
+      font-size: 11px;
+      z-index: 16;
+      cursor: pointer;
+      touch-action: none;
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+
+    #btn-kick.cooldown {
+      opacity: 0.55;
+      background: radial-gradient(circle at 35% 30%, #64748b, #334155);
+    }
+
+    #btn-kick:active {
+      transform: scale(0.93);
+    }
+
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(4, 9, 7, 0.86);
+      backdrop-filter: blur(5px);
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .modal.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 580px;
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 18px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 900;
+    }
+
+    .sub {
+      margin: 0 0 10px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      margin: 10px 0 6px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+    }
+
+    .scroll-grid {
+      max-height: 150px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    @media (max-width: 480px) {
+      .grid-4 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .pick {
+      padding: 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .pick.active {
+      background: rgba(34, 197, 94, 0.24);
+      border-color: var(--green);
+      color: #dcfce7;
+    }
+
+    .info-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(250, 204, 21, 0.1);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      font-size: 12px;
+      color: #fef08a;
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .row-actions > .btn-primary {
+      flex: 1;
+    }
+
+    .setting-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      gap: 10px;
+    }
+
+    .setting-item:last-child {
+      border-bottom: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="hud">
+      <div class="hud-tag"><span class="dot" id="hud-p-dot"></span><span id="hud-p-code">ARG</span></div>
+      <div class="score"><span id="hud-p-score">0</span> - <span id="hud-a-score">0</span></div>
+      <div class="hud-tag"><span class="dot" id="hud-a-dot"></span><span id="hud-a-code">BRA</span></div>
+      <div class="timer" id="hud-timer">01:30</div>
+      <button class="btn" id="hud-btn-config" type="button">Config</button>
+      <button class="btn" id="hud-btn-pause" type="button">Pausa</button>
+    </div>
+
+    <div id="effect-strip">
+      <span class="effect-badge" id="badge-p"></span>
+      <span class="effect-badge" id="badge-a"></span>
+    </div>
+
+    <div id="banner">GOL!</div>
+    <canvas id="pitch"></canvas>
+
+    <div id="joy-base"></div>
+    <div id="joy-knob"></div>
+    <button id="btn-kick" type="button">IMPULSO</button>
+  </div>
+
+  <div class="modal open" id="start-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="modal-title">Futbol Chapas: Mundialito y Libertadores</h2>
+        <button class="btn" id="start-btn-config" type="button">Config</button>
+      </div>
+      <p class="sub" id="modal-sub">Elegi modo, tu seleccion o club y rival. Empates a 0:00 van a Gol de Oro.</p>
+
+      <div class="label">Modo</div>
+      <div class="grid-3" id="mode-group">
+        <button class="pick active" data-mode="mundialito" type="button">Mundialito</button>
+        <button class="pick" data-mode="libertadores" type="button">Libertadores</button>
+        <button class="pick" data-mode="amistoso" type="button">Amistoso</button>
+      </div>
+      <div class="info-box" id="mode-info"></div>
+
+      <div id="nation-panel">
+        <div class="label">Tu seleccion (16 selecciones)</div>
+        <div class="grid-4 scroll-grid" id="player-nation-group"></div>
+
+        <div class="label">Rival primera fase</div>
+        <div class="grid-4 scroll-grid" id="rival-nation-group"></div>
+      </div>
+
+      <div id="club-panel" style="display:none;">
+        <div class="label">Pais (Libertadores)</div>
+        <div class="grid-4" id="country-group"></div>
+
+        <div class="label">Tu club</div>
+        <div class="grid-2 scroll-grid" id="player-club-group"></div>
+
+        <div class="label">Rival primera fase</div>
+        <div class="grid-2 scroll-grid" id="rival-club-group"></div>
+      </div>
+
+      <div class="label">Dificultad base</div>
+      <div class="grid-4" id="diff-group">
+        <button class="pick" data-diff="easy" type="button">Facil</button>
+        <button class="pick active" data-diff="normal" type="button">Normal</button>
+        <button class="pick" data-diff="hard" type="button">Dificil</button>
+        <button class="pick" data-diff="impossible" type="button">Imposible</button>
+      </div>
+
+      <div class="label">Cancha</div>
+      <div class="grid-2" id="surface-group">
+        <button class="pick active" data-surface="grass" type="button">Cesped Clasico</button>
+        <button class="pick" data-surface="wet" type="button">Cancha Mojada</button>
+        <button class="pick" data-surface="clay" type="button">Tierra Batida</button>
+        <button class="pick" data-surface="turf" type="button">Sintetica</button>
+      </div>
+
+      <div class="row-actions">
+        <button class="btn-primary" id="btn-start-game" type="button">EMPEZAR PARTIDO</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="pause-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>Partido en pausa</h2>
+      </div>
+      <p class="sub">Que queres hacer?</p>
+      <div class="row-actions">
+        <button class="btn-primary" id="btn-resume-game" type="button">Reanudar</button>
+        <button class="btn" id="pause-btn-config" type="button">Config</button>
+        <button class="btn" id="btn-back-menu" type="button">Cambiar equipo / modo</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="config-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>Configuracion</h2>
+      </div>
+      <p class="sub">Ajusta sonido, pantalla y controles en pantalla</p>
+
+      <div class="setting-item">
+        <div>
+          <strong style="font-size:13px;">Sonido</strong><br />
+          <span style="font-size:12px;color:var(--muted);">Silbato, golpes, palos, poderes y gol</span>
+        </div>
+        <button class="pick active" id="btn-toggle-audio" type="button">Activado</button>
+      </div>
+
+      <div class="setting-item">
+        <div>
+          <strong style="font-size:13px;">Pantalla completa</strong><br />
+          <span style="font-size:12px;color:var(--muted);">Ocupa toda la pantalla</span>
+        </div>
+        <button class="btn" id="btn-toggle-fs" type="button">Activar</button>
+      </div>
+
+      <div class="setting-item">
+        <div>
+          <strong style="font-size:13px;">Controles en pantalla</strong><br />
+          <span style="font-size:12px;color:var(--muted);">Alternar lado del joystick y patear</span>
+        </div>
+        <button class="btn" id="btn-swap-controls" type="button">Cambiar lado</button>
+      </div>
+
+      <div class="row-actions">
+        <button class="btn-primary" id="btn-close-config" type="button">Listo</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const Sound = (() => {
+        let ctx = null;
+        let on = true;
+        function ensure() {
+          if (!on) return null;
+          if (!ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) ctx = new AC();
+          }
+          if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+          return ctx;
+        }
+        function beep(freq, dur, type, vol, delay, endFreq) {
+          const c = ensure();
+          if (!c) return;
+          try {
+            const t = c.currentTime + (delay || 0);
+            const osc = c.createOscillator();
+            const g = c.createGain();
+            osc.type = type || 'sine';
+            osc.frequency.setValueAtTime(freq, t);
+            if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.linearRampToValueAtTime(vol || 0.1, t + 0.01);
+            g.gain.exponentialRampToValueAtTime(0
