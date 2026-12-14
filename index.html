@@ -211,7 +211,6 @@
       box-shadow: 0 18px 50px rgba(0,0,0,0.65);
     }
 
-    /* Controles táctiles por defecto (se reubican en porcentaje) */
     #touch-controls {
       position: absolute;
       inset: 0;
@@ -274,7 +273,6 @@
       transform: scale(0.93);
     }
 
-    /* Modo edición de controles */
     #edit-controls-bar {
       display: none;
       position: fixed;
@@ -315,7 +313,6 @@
     #guide-h { left: 0; right: 0; height: 1px; top: 50%; }
     .guide-line.show { display: block; }
 
-    /* Overlays */
     .overlay {
       display: none;
       position: fixed;
@@ -477,7 +474,6 @@
       color: var(--text-muted);
     }
 
-    /* Aviso de orientación vertical en pantallas móviles estrechas */
     #rotate-hint {
       display: none;
       position: fixed;
@@ -575,7 +571,6 @@
     </div>
   </div>
 
-  <!-- Overlay Inicio / Fin de Partido -->
   <div class="overlay is-open" id="start-overlay">
     <div class="modal-card">
       <div class="modal-title">
@@ -614,7 +609,6 @@
     </div>
   </div>
 
-  <!-- Overlay Pausa -->
   <div class="overlay" id="pause-overlay">
     <div class="modal-card">
       <h2 class="modal-title">Partido en pausa</h2>
@@ -627,7 +621,6 @@
     </div>
   </div>
 
-  <!-- Overlay Configuración -->
   <div class="overlay" id="config-overlay">
     <div class="modal-card">
       <h2 class="modal-title">Configuración</h2>
@@ -667,11 +660,10 @@
     (function () {
       'use strict';
 
-      // --- Registro de PWA auto-contenido vía Blob (sin archivos externos) ---
       try {
         if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
           const swCode = `
-            const CACHE = 'futbol-chapas-single-v1';
+            const CACHE = 'futbol-chapas-single-v2';
             self.addEventListener('install', e => {
               e.waitUntil(caches.open(CACHE).then(c => c.addAll([self.location.href])));
               self.skipWaiting();
@@ -686,7 +678,6 @@
         }
       } catch (_) {}
 
-      // --- Audio Web Audio API seguro ---
       const AudioEngine = (() => {
         let ctx = null;
         let enabled = true;
@@ -738,6 +729,9 @@
           kick(boosted = false) {
             tone(boosted ? 210 : 150, 0.09, 'sawtooth', boosted ? 0.16 : 0.11, 0, 58);
           },
+          post() {
+            tone(390, 0.09, 'square', 0.11, 0, 210);
+          },
           wall() {
             tone(120, 0.06, 'triangle', 0.08, 0, 70);
           },
@@ -753,7 +747,6 @@
         };
       })();
 
-      // --- Configuración de canchas, dificultades y poderes ---
       const SURFACES = {
         grass: {
           name: 'Césped Clásico',
@@ -832,13 +825,12 @@
         { round: 3, title: 'Final de Copa', rival: 'Campeón IA Pro', diff: 'hard' }
       ];
 
-      // --- Estado global ---
       const state = {
-        mode: 'quick', // 'quick' | 'tournament'
+        mode: 'quick',
         diff: 'normal',
         surface: 'grass',
         tournamentRound: 0,
-        phase: 'menu', // 'menu' | 'playing' | 'paused' | 'gameover'
+        phase: 'menu',
         timeLeft: 90,
         goldenGoal: false,
         scorePlayer: 0,
@@ -848,7 +840,9 @@
         aiThinkTimer: 0,
         aiTarget: { x: 650, y: 270 },
         kickCooldownPlayer: 0,
-        kickCooldownAI: 0
+        kickCooldownAI: 0,
+        postSoundCooldown: 0,
+        chipSoundCooldown: 0
       };
 
       const WORLD_W = 960;
@@ -856,20 +850,31 @@
       const GOAL_H = 148;
       const GOAL_TOP = (WORLD_H - GOAL_H) / 2;
       const GOAL_BOTTOM = GOAL_TOP + GOAL_H;
+      const PHYSICS_SUBSTEPS = 3;
+
+      // 4 postes físicos en las esquinas de ambos arcos
+      const GOAL_POSTS = [
+        { x: 0, y: GOAL_TOP, r: 7 },
+        { x: 0, y: GOAL_BOTTOM, r: 7 },
+        { x: WORLD_W, y: GOAL_TOP, r: 7 },
+        { x: WORLD_W, y: GOAL_BOTTOM, r: 7 }
+      ];
 
       const player = {
-        x: 220, y: WORLD_H / 2,
+        x: 225, y: WORLD_H / 2,
         vx: 0, vy: 0,
         r: 24,
+        mass: 1.0,
         power: null,
         powerTimer: 0,
         powerDuration: 1
       };
 
       const ai = {
-        x: WORLD_W - 220, y: WORLD_H / 2,
+        x: WORLD_W - 225, y: WORLD_H / 2,
         vx: 0, vy: 0,
         r: 24,
+        mass: 1.0,
         power: null,
         powerTimer: 0,
         powerDuration: 1
@@ -883,7 +888,6 @@
 
       let powerOrb = null;
 
-      // --- Canvas y escalado ---
       const canvas = document.getElementById('pitch');
       const ctx = canvas.getContext('2d');
 
@@ -912,7 +916,6 @@
       window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
       resizeCanvas();
 
-      // --- Referencias UI ---
       const startOverlay = document.getElementById('start-overlay');
       const pauseOverlay = document.getElementById('pause-overlay');
       const configOverlay = document.getElementById('config-overlay');
@@ -970,7 +973,6 @@
         }
       }
 
-      // --- Selección de opciones en el menú ---
       function bindOptionGroup(containerId, onSelect) {
         const container = document.getElementById(containerId);
         container.querySelectorAll('.choice-btn').forEach(btn => {
@@ -996,7 +998,6 @@
         state.surface = btn.dataset.surface;
       });
 
-      // --- Posiciones del centro de la cancha ---
       function resetPositions(kickoffToPlayer = true) {
         player.x = 225;
         player.y = WORLD_H / 2;
@@ -1059,7 +1060,6 @@
 
       document.getElementById('btn-start-match').addEventListener('click', () => {
         if (state.phase === 'gameover' && state.mode === 'tournament') {
-          const lastRound = TOURNAMENT_ROUNDS[state.tournamentRound];
           const playerWonLast = state.scorePlayer > state.scoreAI;
           if (playerWonLast && state.tournamentRound < TOURNAMENT_ROUNDS.length - 1) {
             state.tournamentRound += 1;
@@ -1070,7 +1070,6 @@
         startMatch(false);
       });
 
-      // --- Pausa y Menú ---
       document.getElementById('btn-pause').addEventListener('click', () => {
         if (state.phase === 'playing') {
           state.phase = 'paused';
@@ -1094,7 +1093,6 @@
         openOverlay(startOverlay);
       });
 
-      // --- Configuración ---
       let returnToPauseAfterConfig = false;
 
       function openConfig(fromPause = false) {
@@ -1128,7 +1126,6 @@
         if (next) AudioEngine.unlock();
       });
 
-      // --- Pantalla completa y orientación horizontal ---
       async function requestLandscapeFullscreen() {
         try {
           const el = document.documentElement;
@@ -1164,7 +1161,6 @@
       window.addEventListener('resize', checkPortraitHint);
       checkPortraitHint();
 
-      // --- Controles arrastrables en porcentaje ---
       const CONTROLS_STORAGE_KEY = 'futbol_chapas_1v1_controls_v1';
       const DEFAULT_CONTROLS = {
         joystick: { leftPct: 14, bottomPct: 22 },
@@ -1243,7 +1239,6 @@
         }
       });
 
-      // --- Arrastre de controles en modo edición ---
       let draggingControlKey = null;
 
       function startDragControl(key, clientX, clientY) {
@@ -1259,7 +1254,6 @@
         let leftPct = clamp((clientX / w) * 100, 8, 92);
         let bottomPct = clamp(((h - clientY) / h) * 100, 10, 86);
 
-        // Guías automáticas de centrado y bordes
         if (Math.abs(leftPct - 50) < 2.2) {
           leftPct = 50;
           guideV.classList.add('show');
@@ -1307,7 +1301,6 @@
       window.addEventListener('pointerup', endDragControl);
       window.addEventListener('pointercancel', endDragControl);
 
-      // --- Entrada de juego (Teclado + Joystick táctil + Botón patear) ---
       const keys = Object.create(null);
       window.addEventListener('keydown', (e) => {
         keys[e.code] = true;
@@ -1381,7 +1374,6 @@
         triggerKick(player, true);
       });
 
-      // --- Física, poderes, IA y reglas del partido ---
       function clamp(val, min, max) {
         return Math.max(min, Math.min(max, val));
       }
@@ -1398,7 +1390,6 @@
         const diffKey = getActiveDifficultyKey();
         const diffCfg = DIFFICULTIES[diffKey];
 
-        // Impulso corto del jugador
         if (isPlayer) {
           const moveDirX = dist > 0.001 ? dx / dist : 1;
           const moveDirY = dist > 0.001 ? dy / dist : 0;
@@ -1416,18 +1407,17 @@
           const aiMult = isPlayer ? 1.0 : diffCfg.shotPower;
           const speed = 540 * cannonMult * aiMult;
 
-          // Apuntar ligeramente hacia el arco rival si está cerca
           let aimX = nx;
           let aimY = ny;
           if (isPlayer && actor.x < ball.x) {
-            const targetY = clamp(ball.y + (ball.y - WORLD_H / 2) * 0.25, GOAL_TOP + 20, GOAL_BOTTOM - 20);
+            const targetY = clamp(ball.y + (ball.y - WORLD_H / 2) * 0.25, GOAL_TOP + 22, GOAL_BOTTOM - 22);
             const gdx = WORLD_W - ball.x;
             const gdy = targetY - ball.y;
             const gLen = Math.hypot(gdx, gdy) || 1;
             aimX = gdx / gLen;
             aimY = gdy / gLen;
           } else if (!isPlayer && actor.x > ball.x) {
-            const targetY = clamp((Math.random() - 0.5) * (GOAL_H - 36) + WORLD_H / 2, GOAL_TOP + 18, GOAL_BOTTOM - 18);
+            const targetY = clamp((Math.random() - 0.5) * (GOAL_H - 40) + WORLD_H / 2, GOAL_TOP + 20, GOAL_BOTTOM - 20);
             const gdx = 0 - ball.x;
             const gdy = targetY - ball.y;
             const gLen = Math.hypot(gdx, gdy) || 1;
@@ -1487,7 +1477,6 @@
           }
         }
 
-        // Efecto Imán atrae suavemente el balón al portador
         if (player.power?.id === 'magnet') {
           const dx = player.x - ball.x;
           const dy = player.y - ball.y;
@@ -1541,8 +1530,8 @@
         player.x += player.vx * dt;
         player.y += player.vy * dt;
 
-        player.x = clamp(player.x, player.r + 6, WORLD_W - player.r - 6);
-        player.y = clamp(player.y, player.r + 6, WORLD_H - player.r - 6);
+        player.x = clamp(player.x, player.r + 4, WORLD_W - player.r - 4);
+        player.y = clamp(player.y, player.r + 4, WORLD_H - player.r - 4);
       }
 
       function updateAI(dt) {
@@ -1554,15 +1543,13 @@
           const predX = diffCfg.predictBall ? clamp(ball.x + ball.vx * 0.22, 60, WORLD_W - 60) : ball.x;
           const predY = diffCfg.predictBall ? clamp(ball.y + ball.vy * 0.22, 60, WORLD_H - 60) : ball.y;
 
-          // Si el balón está muy cerca de nuestro arco derecho, cubrir defensa
           if (ball.x > WORLD_W * 0.78 && ai.x < ball.x) {
             state.aiTarget.x = WORLD_W - 68;
-            state.aiTarget.y = clamp(predY, GOAL_TOP + 16, GOAL_BOTTOM - 16);
+            state.aiTarget.y = clamp(predY, GOAL_TOP + 18, GOAL_BOTTOM - 18);
           } else if (powerOrb && Math.hypot(powerOrb.x - ai.x, powerOrb.y - ai.y) < 190 && !ai.power) {
             state.aiTarget.x = powerOrb.x;
             state.aiTarget.y = powerOrb.y;
           } else {
-            // Posicionarse detrás del balón respecto al arco rival (x = 0)
             state.aiTarget.x = clamp(predX + 18, 50, WORLD_W - 45) + (Math.random() - 0.5) * diffCfg.errorPx;
             state.aiTarget.y = clamp(predY + (Math.random() - 0.5) * diffCfg.errorPx, 45, WORLD_H - 45);
           }
@@ -1591,17 +1578,62 @@
         ai.x += ai.vx * dt;
         ai.y += ai.vy * dt;
 
-        ai.x = clamp(ai.x, ai.r + 6, WORLD_W - ai.r - 6);
-        ai.y = clamp(ai.y, ai.r + 6, WORLD_H - ai.r - 6);
+        ai.x = clamp(ai.x, ai.r + 4, WORLD_W - ai.r - 4);
+        ai.y = clamp(ai.y, ai.r + 4, WORLD_H - ai.r - 4);
 
-        // Patear cuando está a tiro y del lado correcto
         const bDist = Math.hypot(ball.x - ai.x, ball.y - ai.y);
         if (bDist < ai.r + ball.r + 14 && ai.x >= ball.x - 10) {
           triggerKick(ai, false);
         }
       }
 
-      function collideChipAndBall(chip, isPlayer) {
+      // Colisión real entre la chapa del jugador y la chapa de la IA
+      function collideChips() {
+        const dx = ai.x - player.x;
+        const dy = ai.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = player.r + ai.r;
+
+        if (dist > 0.0001 && dist < minDist) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const overlap = minDist - dist;
+
+          // Separar ambas chapas equitativamente
+          player.x -= nx * (overlap * 0.5);
+          player.y -= ny * (overlap * 0.5);
+          ai.x += nx * (overlap * 0.5);
+          ai.y += ny * (overlap * 0.5);
+
+          player.x = clamp(player.x, player.r + 4, WORLD_W - player.r - 4);
+          player.y = clamp(player.y, player.r + 4, WORLD_H - player.r - 4);
+          ai.x = clamp(ai.x, ai.r + 4, WORLD_W - ai.r - 4);
+          ai.y = clamp(ai.y, ai.r + 4, WORLD_H - ai.r - 4);
+
+          const rvx = ai.vx - player.vx;
+          const rvy = ai.vy - player.vy;
+          const velAlongNormal = rvx * nx + rvy * ny;
+
+          if (velAlongNormal < 0) {
+            const restitution = 0.78;
+            const impulse = (-(1 + restitution) * velAlongNormal) / 2;
+            const ix = impulse * nx;
+            const iy = impulse * ny;
+
+            player.vx -= ix;
+            player.vy -= iy;
+            ai.vx += ix;
+            ai.vy += iy;
+
+            if (state.chipSoundCooldown <= 0) {
+              AudioEngine.wall();
+              state.chipSoundCooldown = 0.08;
+            }
+          }
+        }
+      }
+
+      function collideChipAndBall(chip) {
         const dx = ball.x - chip.x;
         const dy = ball.y - chip.y;
         const dist = Math.hypot(dx, dy);
@@ -1624,6 +1656,36 @@
             ball.vx += nx * impulse + chip.vx * 0.35;
             ball.vy += ny * impulse + chip.vy * 0.35;
             AudioEngine.kick(cannonBoost > 1);
+          }
+        }
+      }
+
+      // Colisión de la pelota contra los 4 postes del arco (el "palo")
+      function collideBallWithPosts() {
+        for (let i = 0; i < GOAL_POSTS.length; i++) {
+          const post = GOAL_POSTS[i];
+          const dx = ball.x - post.x;
+          const dy = ball.y - post.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = ball.r + post.r;
+
+          if (dist > 0.0001 && dist < minDist) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const overlap = minDist - dist;
+            ball.x += nx * overlap;
+            ball.y += ny * overlap;
+
+            const vn = ball.vx * nx + ball.vy * ny;
+            if (vn < 0) {
+              const bounce = 0.86;
+              ball.vx -= (1 + bounce) * vn * nx;
+              ball.vy -= (1 + bounce) * vn * ny;
+              if (state.postSoundCooldown <= 0) {
+                AudioEngine.post();
+                state.postSoundCooldown = 0.08;
+              }
+            }
           }
         }
       }
@@ -1695,16 +1757,13 @@
         }
       }
 
-      function updateBallAndPitch(dt) {
-        const surf = SURFACES[state.surface] || SURFACES.grass;
-        ball.x += ball.vx * dt;
-        ball.y += ball.vy * dt;
-
-        const damp = Math.pow(surf.friction, dt * 60);
+      function stepPhysics(subDt, surf, damp) {
+        ball.x += ball.vx * subDt;
+        ball.y += ball.vy * subDt;
         ball.vx *= damp;
         ball.vy *= damp;
 
-        // Rebote bandas superior e inferior
+        // Bandas superior e inferior
         if (ball.y - ball.r < 0) {
           ball.y = ball.r;
           ball.vy = Math.abs(ball.vy) * surf.restitution;
@@ -1715,13 +1774,17 @@
           AudioEngine.wall();
         }
 
-        const inGoalY = ball.y > GOAL_TOP && ball.y < GOAL_BOTTOM;
+        // Colisión física contra los 4 postes antes de validar el gol
+        collideBallWithPosts();
 
-        // Gol en arco derecho (anota jugador)
+        // Solo entra limpio si el centro de la pelota pasa entre los postes (dejando margen del radio del poste)
+        const betweenPostsY = ball.y > GOAL_TOP + 6 && ball.y < GOAL_BOTTOM - 6;
+
+        // Arco derecho (gol del jugador)
         if (ball.x + ball.r > WORLD_W) {
-          if (inGoalY) {
+          if (betweenPostsY) {
             onGoalScored('player');
-            return;
+            return true;
           } else {
             ball.x = WORLD_W - ball.r;
             ball.vx = -Math.abs(ball.vx) * surf.restitution;
@@ -1729,9 +1792,9 @@
           }
         }
 
-        // Gol en arco izquierdo (anota IA, salvo escudo activo)
+        // Arco izquierdo (gol de la IA)
         if (ball.x - ball.r < 0) {
-          if (inGoalY) {
+          if (betweenPostsY) {
             if (player.power?.id === 'shield') {
               player.power = null;
               ball.x = ball.r + 12;
@@ -1740,7 +1803,7 @@
               AudioEngine.powerup();
             } else {
               onGoalScored('ai');
-              return;
+              return true;
             }
           } else {
             ball.x = ball.r;
@@ -1749,8 +1812,21 @@
           }
         }
 
-        collideChipAndBall(player, true);
-        collideChipAndBall(ai, false);
+        collideChips();
+        collideChipAndBall(player);
+        collideChipAndBall(ai);
+        return false;
+      }
+
+      function updateBallAndPitch(dt) {
+        const surf = SURFACES[state.surface] || SURFACES.grass;
+        const subDt = dt / PHYSICS_SUBSTEPS;
+        const damp = Math.pow(surf.friction, subDt * 60);
+
+        for (let s = 0; s < PHYSICS_SUBSTEPS; s++) {
+          const scored = stepPhysics(subDt, surf, damp);
+          if (scored) break;
+        }
       }
 
       function updateSimulation(dt) {
@@ -1758,6 +1834,8 @@
 
         state.kickCooldownPlayer = Math.max(0, state.kickCooldownPlayer - dt);
         state.kickCooldownAI = Math.max(0, state.kickCooldownAI - dt);
+        state.postSoundCooldown = Math.max(0, state.postSoundCooldown - dt);
+        state.chipSoundCooldown = Math.max(0, state.chipSoundCooldown - dt);
 
         if (state.goalLockTimer > 0) {
           state.goalLockTimer -= dt;
@@ -1787,7 +1865,6 @@
         updateHUD();
       }
 
-      // --- Renderizado ---
       function render() {
         const surf = SURFACES[state.surface] || SURFACES.grass;
         const scaleX = canvas.width / WORLD_W;
@@ -1796,7 +1873,6 @@
         ctx.save();
         ctx.scale(scaleX, scaleY);
 
-        // Franjas de cancha
         const stripes = 12;
         const sw = WORLD_W / stripes;
         for (let i = 0; i < stripes; i++) {
@@ -1804,7 +1880,6 @@
           ctx.fillRect(i * sw, 0, sw + 1, WORLD_H);
         }
 
-        // Líneas de cancha y áreas
         ctx.strokeStyle = surf.line;
         ctx.lineWidth = 3;
         ctx.strokeRect(14, 14, WORLD_W - 28, WORLD_H - 28);
@@ -1830,7 +1905,18 @@
         ctx.strokeRect(0, GOAL_TOP, 22, GOAL_H);
         ctx.strokeRect(WORLD_W - 22, GOAL_TOP, 22, GOAL_H);
 
-        // Orbe de poder
+        // Dibujar los 4 postes (palos)
+        for (let i = 0; i < GOAL_POSTS.length; i++) {
+          const p = GOAL_POSTS[i];
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+        }
+
         if (powerOrb) {
           ctx.save();
           ctx.beginPath();
@@ -1854,13 +1940,9 @@
           ctx.restore();
         }
 
-        // Chapa Jugador
         drawChapa(player, '#0284c7', '#38bdf8', 'VOS');
-
-        // Chapa IA
         drawChapa(ai, '#b91c1c', '#f87171', 'IA');
 
-        // Balón
         ctx.save();
         ctx.beginPath();
         ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
@@ -1908,7 +1990,6 @@
         ctx.restore();
       }
 
-      // --- Bucle principal ---
       let lastTime = performance.now();
       function loop(now) {
         const dt = Math.min((now - lastTime) / 1000, 0.05);
@@ -1923,4 +2004,4 @@
     })();
   </script>
 </body>
-  </html>
+</html>
