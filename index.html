@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#16a34a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Futbol Chapas 1v1: Mundialito y Libertadores 2027</title>
+  <style>
+    :root {
+      --bg-dark: #09130f;
+      --panel-bg: rgba(12, 24, 19, 0.95);
+      --panel-border: rgba(255, 255, 255, 0.14);
+      --accent: #22c55e;
+      --gold: #facc15;
+      --text-main: #f3f7f4;
+      --text-muted: #9eb3a6;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      touch-action: none;
+    }
+
+    #game-root {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #132a20 0%, #070e0b 100%);
+    }
+
+    #hud {
+      position: absolute;
+      top: max(8px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 14px;
+      background: rgba(9, 19, 15, 0.84);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+      max-width: 96vw;
+    }
+
+    .hud-team {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 800;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1px solid rgba(255,255,255,0.65);
+    }
+
+    .score-box {
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      padding: 2px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      white-space: nowrap;
+    }
+
+    .clock-box {
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--gold);
+      min-width: 52px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .clock-box.golden {
+      color: #fde047;
+      text-shadow: 0 0 10px rgba(250, 204, 21, 0.75);
+      animation: pulseGold 1s infinite alternate;
+    }
+
+    @keyframes pulseGold {
+      from { transform: scale(1); }
+      to { transform: scale(1.07); }
+    }
+
+    .icon-btn {
+      border: 1px solid var(--panel-border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    #power-bar {
+      position: absolute;
+      top: calc(max(8px, env(safe-area-inset-top)) + 44px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 18;
+      display: flex;
+      gap: 10px;
+      pointer-events: none;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .power-pill {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: rgba(10, 20, 16, 0.86);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .power-pill.active {
+      display: flex;
+    }
+
+    .power-meter {
+      width: 56px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.15);
+      overflow: hidden;
+    }
+
+    .power-meter > span {
+      display: block;
+      height: 100%;
+      width: 100%;
+      background: var(--gold);
+    }
+
+    #banner {
+      position: absolute;
+      top: 23%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.9);
+      z-index: 25;
+      padding: 12px 24px;
+      border-radius: 16px;
+      background: rgba(9, 19, 15, 0.92);
+      border: 2px solid var(--gold);
+      color: #fff;
+      font-size: clamp(17px, 3.8vw, 28px);
+      font-weight: 900;
+      text-align: center;
+      letter-spacing: 0.5px;
+      box-shadow: 0 12px 35px rgba(0,0,0,0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #banner.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    canvas#pitch {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 14px;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.65);
+    }
+
+    #touch-controls {
+      position: absolute;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    #joystick-zone {
+      position: absolute;
+      left: 14%;
+      bottom: 22%;
+      width: 124px;
+      height: 124px;
+      margin-left: -62px;
+      margin-bottom: -62px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    #joystick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 52px;
+      height: 52px;
+      margin-left: -26px;
+      margin-top: -26px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.72);
+      border: 2px solid #e0f2fe;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+      pointer-events: none;
+    }
+
+    #kick-btn {
+      position: absolute;
+      left: 86%;
+      bottom: 22%;
+      width: 82px;
+      height: 82px;
+      margin-left: -41px;
+      margin-bottom: -41px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      background: radial-gradient(circle at 35% 30%, #4ade80, #15803d);
+      color: #fff;
+      font-weight: 900;
+      font-size: 13px;
+      letter-spacing: 0.5px;
+      box-shadow: 0 8px 22px rgba(0,0,0,0.45);
+      pointer-events: auto;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+
+    #kick-btn:active {
+      transform: scale(0.93);
+    }
+
+    #edit-controls-bar {
+      display: none;
+      position: fixed;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      background: rgba(11, 22, 17, 0.96);
+      border: 1px solid var(--gold);
+      border-radius: 16px;
+      padding: 10px 14px;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.65);
+    }
+
+    #edit-controls-bar.is-open {
+      display: flex;
+    }
+
+    .draggable-control.editing {
+      outline: 2px dashed var(--gold);
+      outline-offset: 4px;
+      cursor: grab;
+    }
+
+    .guide-line {
+      display: none;
+      position: fixed;
+      z-index: 55;
+      background: rgba(250, 204, 21, 0.55);
+      pointer-events: none;
+    }
+
+    #guide-v { top: 0; bottom: 0; width: 1px; left: 50%; }
+    #guide-h { left: 0; right: 0; height: 1px; top: 50%; }
+    .guide-line.show { display: block; }
+
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(5, 11, 8, 0.85);
+      backdrop-filter: blur(6px);
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      overflow-y: auto;
+    }
+
+    .overlay.is-open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 580px;
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 20px;
+      padding: 18px 20px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.75);
+    }
+
+    .modal-title {
+      margin: 0 0 4px;
+      font-size: 20px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .modal-sub {
+      margin: 0 0 12px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--text-muted);
+      margin: 11px 0 6px;
+    }
+
+    .option-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .option-grid.three-col {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .option-grid.four-col {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .club-list-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+      max-height: 175px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    @media (max-width: 480px) {
+      .option-grid.four-col {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .club-list-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .choice-btn {
+      padding: 8px 9px;
+      border-radius: 12px;
+      border: 1px solid var(--panel-border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-main);
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      text-align: center;
+      touch-action: manipulation;
+      transition: all 0.14s ease;
+    }
+
+    .choice-btn.selected {
+      background: rgba(34, 197, 94, 0.22);
+      border-color: var(--accent);
+      color: #dcfce7;
+      box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.35);
+    }
+
+    .bracket-preview {
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: rgba(250, 204, 21, 0.08);
+      border: 1px dashed rgba(250, 204, 21, 0.35);
+      font-size: 12px;
+      color: #fef08a;
+      display: none;
+    }
+
+    .bracket-preview.show {
+      display: block;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    .primary-btn {
+      flex: 1;
+      min-width: 150px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, #22c55e, #15803d);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(21, 128, 61, 0.45);
+      touch-action: manipulation;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.98);
+    }
+
+    .secondary-btn {
+      padding: 11px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--panel-border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      gap: 12px;
+    }
+
+    .setting-row:last-child {
+      border-bottom: none;
+    }
+
+    .setting-info strong {
+      display: block;
+      font-size: 14px;
+    }
+
+    .setting-info span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    #rotate-hint {
+      display: none;
+      position: fixed;
+      bottom: max(10px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(250, 204, 21, 0.55);
+      color: #fef08a;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      gap: 8px;
+      align-items: center;
+      white-space: nowrap;
+      pointer-events: auto;
+    }
+
+    @media (max-width: 760px) and (orientation: portrait) {
+      #rotate-hint.visible {
+        display: flex;
+      }
+    }
+
+    @media (max-height: 460px) and (orientation: landscape) {
+      #hud {
+        top: 6px;
+        padding: 4px 10px;
+        gap: 6px;
+      }
+      .score-box {
+        font-size: 15px;
+      }
+      .modal-card {
+        padding: 14px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root">
+    <div id="hud">
+      <div class="hud-team">
+        <span class="dot" id="dot-player"></span>
+        <span id="player-label">ARG</span>
+      </div>
+      <div class="score-box"><span id="score-player">0</span> - <span id="score-ai">0</span></div>
+      <div class="hud-team">
+        <span class="dot" id="dot-ai"></span>
+        <span id="ai-label">BRA</span>
+      </div>
+      <div class="clock-box" id="clock">01:30</div>
+      <button class="icon-btn" id="btn-fullscreen" type="button" title="Pantalla completa">⛶</button>
+      <button class="icon-btn" id="btn-open-config-hud" type="button">⚙</button>
+      <button class="icon-btn" id="btn-pause" type="button">II</button>
+    </div>
+
+    <div id="power-bar">
+      <div class="power-pill" id="pill-player">
+        <span id="pill-player-text">PODER</span>
+        <div class="power-meter"><span id="pill-player-bar"></span></div>
+      </div>
+      <div class="power-pill" id="pill-ai">
+        <span id="pill-ai-text">PODER</span>
+        <div class="power-meter"><span id="pill-ai-bar"></span></div>
+      </div>
+    </div>
+
+    <div id="banner">GOL!</div>
+
+    <canvas id="pitch"></canvas>
+
+    <div id="touch-controls">
+      <div id="joystick-zone" class="draggable-control" aria-label="Joystick">
+        <div id="joystick-knob"></div>
+      </div>
+      <button id="kick-btn" class="draggable-control" type="button">PATEAR</button>
+    </div>
+
+    <div id="guide-v" class="guide-line"></div>
+    <div id="guide-h" class="guide-line"></div>
+
+    <div id="edit-controls-bar">
+      <span style="font-size:12px;font-weight:800;color:#fde047;">Arrastra el joystick o el boton Patear</span>
+      <button class="secondary-btn" id="btn-reset-controls" type="button">Restablecer</button>
+      <button class="primary-btn" id="btn-done-edit-controls" type="button" style="flex:0 0 auto;padding:8px 14px;font-size:13px;">Listo</button>
+    </div>
+
+    <div id="rotate-hint">
+      <span>Gira el celu de costado para mejor vista</span>
+      <button class="icon-btn" id="btn-rotate-try" type="button">Horizontal</button>
+      <button class="icon-btn" id="btn-rotate-dismiss" type="button">X</button>
+    </div>
+  </div>
+
+  <div class="overlay is-open" id="start-overlay">
+    <div class="modal-card">
+      <div class="modal-title">
+        <span id="start-title">Futbol Chapas: Mundialito y Libertadores 2027</span>
+        <button class="icon-btn" id="btn-open-config-start" type="button">⚙ Config</button>
+      </div>
+      <p class="modal-sub" id="start-subtitle">Elegi modo, seleccion o club de Libertadores 2027. Empates a 0:00 van a Gol de Oro.</p>
+
+      <div class="section-label">Modo de juego</div>
+      <div class="option-grid three-col" id="mode-options">
+        <button class="choice-btn selected" data-mode="mundialito" type="button">Mundialito</button>
+        <button class="choice-btn" data-mode="libertadores2027" type="button">Libertadores 2027</button>
+        <button class="choice-btn" data-mode="quick" type="button">Amistoso</button>
+      </div>
+      <div class="bracket-preview show" id="tournament-bracket"></div>
+
+      <div id="selector-nations">
+        <div class="section-label">Elegi tu seleccion</div>
+        <div class="option-grid four-col" id="team-options">
+          <button class="choice-btn selected" data-team="arg" type="button">Argentina</button>
+          <button class="choice-btn" data-team="bra" type="button">Brasil</button>
+          <button class="choice-btn" data-team="fra" type="button">Francia</button>
+          <button class="choice-btn" data-team="esp" type="button">Espana</button>
+          <button class="choice-btn" data-team="ger" type="button">Alemania</button>
+          <button class="choice-btn" data-team="uru" type="button">Uruguay</button>
+          <button class="choice-btn" data-team="eng" type="button">Inglaterra</button>
+          <button class="choice-btn" data-team="jpn" type="button">Japon</button>
+        </div>
+      </div>
+
+      <div id="selector-libertadores" style="display:none;">
+        <div class="section-label">Pais clasificado (Libertadores 2027)</div>
+        <div class="option-grid four-col" id="country-options">
+          <button class="choice-btn selected" data-country="ARG" type="button">Argentina</button>
+          <button class="choice-btn" data-country="BRA" type="button">Brasil</button>
+          <button class="choice-btn" data-country="COL" type="button">Colombia</button>
+          <button class="choice-btn" data-country="ECU" type="button">Ecuador</button>
+          <button class="choice-btn" data-country="CHI" type="button">Chile</button>
+          <button class="choice-btn" data-country="PAR" type="button">Paraguay</button>
+          <button class="choice-btn" data-country="URU" type="button">Uruguay</button>
+          <button class="choice-btn" data-country="BOL" type="button">Bolivia</button>
+          <button class="choice-btn" data-country="PER" type="button">Peru</button>
+          <button class="choice-btn" data-country="VEN" type="button">Venezuela</button>
+        </div>
+
+        <div class="section-label">Elegi tu club clasificado</div>
+        <div class="club-list-grid" id="club-list-container"></div>
+      </div>
+
+      <div class="section-label">Dificultad base</div>
+      <div class="option-grid three-col" id="diff-options">
+        <button class="choice-btn" data-diff="easy" type="button">Facil</button>
+        <button class="choice-btn selected" data-diff="normal" type="button">Normal</button>
+        <button class="choice-btn" data-diff="hard" type="button">Dificil</button>
+      </div>
+
+      <div class="section-label">Tipo de cancha</div>
+      <div class="option-grid" id="surface-options">
+        <button class="choice-btn selected" data-surface="grass" type="button">Cesped Clasico</button>
+        <button class="choice-btn" data-surface="wet" type="button">Cancha Mojada</button>
+        <button class="choice-btn" data-surface="clay"
